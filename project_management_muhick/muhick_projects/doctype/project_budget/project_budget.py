@@ -26,7 +26,7 @@ from collections import defaultdict
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 from project_management_muhick.muhick_projects import budget_engine, estimate
 from project_management_muhick.muhick_projects.utils import check_phase, get_phases, milestone_of
@@ -203,8 +203,11 @@ def link_stages(budget: str, links):
 
 @frappe.whitelist()
 def get_plan_items(project: str) -> list:
-	"""Budget lines for the items of the project's approved activity plan, phase by phase.
-	The rate is the item's last purchase rate (or valuation rate) and can be changed."""
+	"""Budget lines for the items of the project's approved activity plan, phase by phase: one line per milestone and
+	item, whatever activities need it, needed by the first of them, bought locally or imported as the plan has it. The
+	rate is the item's last purchase rate (or valuation rate) and can be changed."""
+	from project_management_muhick.muhick_projects.doctype.project_activity_plan.project_activity_plan import plan_items
+
 	frappe.has_permission("Project Budget", "create", throw=True)
 	frappe.get_doc("Project", project).check_permission("read")
 	plan_name = frappe.db.get_value("Project Activity Plan", {"project": project, "docstatus": 1, "is_current": 1}, "name")
@@ -212,23 +215,29 @@ def get_plan_items(project: str) -> list:
 		frappe.throw(_("Approve the activity plan of project {0} first; its items are the starting point of the budget.").format(project))
 	plan = frappe.get_doc("Project Activity Plan", plan_name)
 	phases = {r.phase_name: r.phase for r in plan.phases}
-	rows = []
-	for item in plan.items:
-		info = frappe.get_cached_value(
-			"Item", item.item_code, ["item_name", "stock_uom", "muhick_cost_code", "last_purchase_rate", "valuation_rate"], as_dict=True
-		)
-		rows.append(
-			{
+	lines = {}
+	for item, source in plan_items(plan):
+		line = lines.get((item.phase_name, item.item_code))
+		if not line:
+			info = frappe.get_cached_value(
+				"Item", item.item_code, ["item_name", "stock_uom", "muhick_cost_code", "last_purchase_rate", "valuation_rate"], as_dict=True
+			)
+			line = lines[(item.phase_name, item.item_code)] = {
 				"section": "Installation Materials",
 				"stage": item.phase_name,
 				"phase": phases.get(item.phase_name),
 				"item_code": item.item_code,
 				"description": info.item_name,
 				"uom": item.uom or info.stock_uom,
-				"qty": item.qty,
+				"qty": 0,
 				"rate": flt(info.last_purchase_rate) or flt(info.valuation_rate),
 				"cost_code": info.muhick_cost_code,
 				"required_by_date": item.required_by,
+				"procurement_type": source,
+				"lead_time_days": item.lead_time_days,
 			}
-		)
-	return rows
+		line["qty"] += flt(item.qty)
+		if item.required_by and (not line["required_by_date"] or str(item.required_by) < str(line["required_by_date"])):
+			line["required_by_date"] = item.required_by
+		line["lead_time_days"] = max(cint(line["lead_time_days"]), cint(item.lead_time_days)) or None
+	return list(lines.values())

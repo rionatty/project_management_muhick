@@ -1,8 +1,8 @@
 # Copyright (c) 2026, CyveTech and contributors
 # For license information, please see license.txt
 
-"""Activity plan: the project's schedule, its milestones and the items each milestone needs. Approved
-COO -> Finance -> General Manager.
+"""Activity plan: the project's schedule, its milestones and its procurement plan, the items each activity needs and
+the activities given to subcontractors. Approved COO -> Finance -> General Manager.
 
 The schedule is one outline, laid out as the business's activity schedule: ID, task name, duration in working
 days, start, finish and predecessors (25,28 or 6SS or 25FS+2 days), worked out as a scheduling tool does (see
@@ -17,8 +17,13 @@ and each project milestone task carries its milestone in the standard Type field
 the schedule and holds what only a milestone has: its weight, valuation and claim. Standard sets of milestones
 and activities come from a Project Template. Approval creates or updates the tasks. A later change to dates,
 weights or valuations is a revision: a new plan that states why the schedule moved, while the first approved
-dates stay on each task as its baseline. The items each milestone needs stay on the plan; the budget and the
-milestone material requests are taken from them.
+dates stay on each task as its baseline.
+
+The procurement plan has three tabs. Local Procurement and Import Procurement hold the items each activity needs, as
+bought: each is needed on site when its activity starts unless a date is given, and is to be ordered its lead time
+before that. The budget and the milestone material requests are taken from them. Subcontractors follows the activities
+the schedule gives a subcontractor, with who is proposed and when to engage them. The Local and Import Procurement
+Plan reports and the Subcontractor Plan read them (procurement_plans.py).
 """
 
 import base64
@@ -52,6 +57,12 @@ SCHEDULE_FIELDS = (
 	"phase_name", "is_summary", "task_weight", "description", "task",
 )
 RESPONSIBILITIES = ("Muhick", "Client", "Subcontractor", "Joint")
+SUBCONTRACTED = RESPONSIBILITIES[2]
+# the items each activity needs, by how they are bought, and the tab each is on
+ITEM_TABLES = {"items": "Local Procurement", "import_items": "Import Procurement"}
+ITEM_SOURCES = {"items": "Local", "import_items": "International"}
+ITEM_FIELDS = ("phase_name", "activity", "item_code", "item_name", "qty", "uom", "required_by", "follows_schedule", "lead_time_days", "order_by", "remarks")
+SUBCONTRACT_FIELDS = ("phase_name", "activity", "task", "scope", "subcontractor", "subcontractor_name", "start_date", "lead_time_days", "engage_by", "remarks")
 EXCEL_COLUMNS = (
 	("row_id", "ID"), ("parent_row", "Group Task ID"), ("subject", "Task Name"), ("duration", "Duration"), ("start_date", "Start"),
 	("end_date", "Finish"), ("predecessors", "Predecessors"), ("responsibility", "Responsibility"),
@@ -86,6 +97,7 @@ class ProjectActivityPlan(Document):
 		self.work_out_schedule()
 		self.validate_phases()
 		self.validate_items()
+		self.set_subcontracts()
 		self.set_summary()
 		if self.revision_of:
 			if not (self.revision_reason or "").strip() or not self.change_driver:
@@ -171,17 +183,75 @@ class ProjectActivityPlan(Document):
 		if self.total_weight and abs(self.total_weight - 100) > 0.01:
 			frappe.throw(_("Milestone weights must total 100% (they total {0}%).").format(f"{self.total_weight:g}"))
 
+	def activity_rows(self) -> dict:
+		"""The schedule's activities, its group tasks and subtasks, by milestone and name."""
+		rows = {}
+		for row in sorted(self.activities, key=lambda r: r.idx or 0):
+			if row.row_type in ("Group Task", "Subtask") and row.phase_name:
+				rows.setdefault((row.phase_name, row.subject), row)
+		return rows
+
 	def validate_items(self):
-		phases = {r.phase_name for r in self.phases}
+		"""The items each activity needs, bought locally or imported, each on its own tab: under an activity of the
+		schedule, or its milestone alone; needed on site when the activity starts unless a date is given, and so to be
+		ordered its lead time before that."""
+		phases = {row.phase_name: row for row in self.phases}
+		named = self.activity_rows()
+		anywhere = {}
+		for (_milestone, subject), row in named.items():
+			anywhere.setdefault(subject, row)
 		seen = set()
-		for row in self.items:
-			if row.phase_name not in phases:
-				frappe.throw(_("Items Required row {0}: {1} is not a milestone of this plan.").format(row.idx, row.phase_name))
-			if flt(row.qty) <= 0:
-				frappe.throw(_("Items Required row {0}: enter the quantity of {1}.").format(row.idx, row.item_code))
-			if (row.phase_name, row.item_code) in seen:
-				frappe.throw(_("Items Required row {0}: {1} is listed twice for {2}.").format(row.idx, row.item_code, row.phase_name))
-			seen.add((row.phase_name, row.item_code))
+		for table, label in ITEM_TABLES.items():
+			for row in self.get(table):
+				activity = None
+				if row.activity:
+					activity = named.get((row.phase_name, row.activity)) or (None if row.phase_name in phases else anywhere.get(row.activity))
+					if not activity:
+						frappe.throw(
+							_("{0} row {1}: {2} is not an activity of {3}.").format(_(label), row.idx, row.activity, row.phase_name or _("the schedule"))
+						)
+					row.phase_name = activity.phase_name
+				if row.phase_name not in phases:
+					frappe.throw(_("{0} row {1}: {2} is not a milestone of this plan.").format(_(label), row.idx, row.phase_name))
+				if flt(row.qty) <= 0:
+					frappe.throw(_("{0} row {1}: enter the quantity of {2}.").format(_(label), row.idx, row.item_code))
+				key = (table, row.phase_name, row.activity or "", row.item_code)
+				if key in seen:
+					frappe.throw(_("{0} row {1}: {2} is listed twice for {3}.").format(_(label), row.idx, row.item_code, row.activity or row.phase_name))
+				seen.add(key)
+				if cint(row.follows_schedule) or not row.required_by:
+					row.required_by = activity.start_date if activity else phases[row.phase_name].planned_start
+					row.follows_schedule = 1
+				row.order_by = add_days(row.required_by, -cint(row.lead_time_days)) if row.required_by else None
+
+	def set_subcontracts(self):
+		"""A row for each activity the schedule gives a subcontractor, keeping what was planned for it: who is proposed,
+		how long they take to bring in, and so when to engage them."""
+		held = {}
+		for row in self.subcontracts:
+			held[(row.phase_name, row.activity)] = row
+			if row.task:
+				held[row.task] = row
+		rows = []
+		for activity in sorted(self.activities, key=lambda r: r.idx or 0):
+			if activity.responsibility != SUBCONTRACTED or cint(activity.is_summary) or activity.row_type == "Heading":
+				continue
+			before = (activity.task and held.get(activity.task)) or held.get((activity.phase_name, activity.subject)) or frappe._dict()
+			rows.append(
+				{
+					"phase_name": activity.phase_name,
+					"activity": activity.subject,
+					"task": activity.task,
+					"start_date": activity.start_date,
+					"scope": before.get("scope") or activity.subject,
+					"subcontractor": before.get("subcontractor"),
+					"subcontractor_name": before.get("subcontractor_name"),
+					"lead_time_days": before.get("lead_time_days"),
+					"engage_by": add_days(activity.start_date, -cint(before.get("lead_time_days"))) if activity.start_date else None,
+					"remarks": before.get("remarks"),
+				}
+			)
+		self.set("subcontracts", rows)
 
 	def set_summary(self):
 		self.plan_start = min(getdate(r.planned_start) for r in self.phases)
@@ -840,9 +910,16 @@ def make_revision(source_name: str):
 		)
 	for row in rows:
 		doc.append("activities", row)
-	for item in source.items:
-		doc.append(
-			"items",
-			{f: item.get(f) for f in ("phase_name", "item_code", "item_name", "qty", "uom", "required_by", "remarks")},
-		)
+	for table in ITEM_TABLES:
+		for item in source.get(table):
+			doc.append(table, {f: item.get(f) for f in ITEM_FIELDS})
+	for row in source.subcontracts:
+		doc.append("subcontracts", {f: row.get(f) for f in SUBCONTRACT_FIELDS})
 	return doc
+
+
+def plan_items(plan):
+	"""Every item an activity plan lists, local and imported, each with how it is bought."""
+	for table, source in ITEM_SOURCES.items():
+		for row in plan.get(table) or []:
+			yield row, source

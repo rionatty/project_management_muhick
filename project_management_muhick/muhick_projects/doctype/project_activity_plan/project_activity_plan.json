@@ -37,6 +37,10 @@
   "items_tab",
   "items_section",
   "items",
+  "import_tab",
+  "import_items",
+  "subcontracts_tab",
+  "subcontracts",
   "amended_from"
  ],
  "fields": [
@@ -229,18 +233,39 @@
   {
    "fieldname": "items_tab",
    "fieldtype": "Tab Break",
-   "label": "Items Required"
+   "label": "Local Procurement"
   },
   {
    "fieldname": "items_section",
-   "fieldtype": "Section Break",
-   "label": "Items Required per Milestone"
+   "fieldtype": "Section Break"
   },
   {
    "fieldname": "items",
    "fieldtype": "Table",
-   "label": "Items Required",
+   "label": "Bought Locally",
    "options": "Project Activity Plan Item"
+  },
+  {
+   "fieldname": "import_tab",
+   "fieldtype": "Tab Break",
+   "label": "Import Procurement"
+  },
+  {
+   "fieldname": "import_items",
+   "fieldtype": "Table",
+   "label": "Imported",
+   "options": "Project Activity Plan Item"
+  },
+  {
+   "fieldname": "subcontracts_tab",
+   "fieldtype": "Tab Break",
+   "label": "Subcontractors"
+  },
+  {
+   "fieldname": "subcontracts",
+   "fieldtype": "Table",
+   "label": "Subcontracted Activities",
+   "options": "Project Activity Plan Subcontract"
   },
   {
    "fieldname": "amended_from",
@@ -256,7 +281,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-02 08:00:00.000000",
+ "modified": "2026-11-17 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Project Activity Plan",

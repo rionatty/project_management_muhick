@@ -4,11 +4,18 @@
 // The schedule reads as muhick.schedule draws it (muhick_common.bundle.js), and is worked out on the server as it is
 // changed, so the dates on screen are the ones saving will keep.
 const ROW = "Project Activity Plan Activity";
+const ITEM = "Project Activity Plan Item";
+// the items each activity needs, as bought: the Local and Import Procurement tabs
+const ITEM_TABLES = ["items", "import_items"];
 const ordered = (frm) => [...(frm.doc.activities || [])].sort((a, b) => a.idx - b.idx);
 
 frappe.ui.form.on("Project Activity Plan", {
 	setup(frm) {
-		frm.set_query("item_code", "items", () => ({ filters: { disabled: 0 } }));
+		ITEM_TABLES.forEach((table) => frm.set_query("item_code", table, () => ({ filters: { disabled: 0 } })));
+		frm.set_query("subcontractor", "subcontracts", () => ({ filters: { disabled: 0 } }));
+		// a row for each activity the schedule gives a subcontractor, made on saving
+		frm.set_df_property("subcontracts", "cannot_add_rows", true);
+		frm.set_df_property("subcontracts", "cannot_delete_rows", true);
 	},
 
 	refresh(frm) {
@@ -63,11 +70,98 @@ frappe.ui.form.on(ROW, {
 	responsibility: show_schedule,
 });
 
-// the milestones of the items table are this plan's
+// the milestones and activities the items are needed for are this plan's
 function set_phase_options(frm) {
 	const rows = ordered(frm);
 	const names = rows.length ? muhick.schedule.milestones(rows) : (frm.doc.phases || []).map((r) => r.phase_name);
-	frm.fields_dict.items.grid.update_docfield_property("phase_name", "options", ["", ...names.filter(Boolean)]);
+	const activities = [...new Set(activities_of(frm).map((a) => a.subject))];
+	ITEM_TABLES.forEach((table) => {
+		const grid = frm.fields_dict[table] && frm.fields_dict[table].grid;
+		if (grid) {
+			grid.update_docfield_property("phase_name", "options", ["", ...names.filter(Boolean)]);
+			grid.update_docfield_property("activity", "options", ["", ...activities]);
+		}
+	});
+}
+
+// the group tasks and subtasks under each milestone, with the milestone and when each starts
+function activities_of(frm) {
+	const rows = ordered(frm);
+	return rows
+		.filter((r) => r.row_type === "Milestone")
+		.flatMap((m) => muhick.schedule.under(rows, m).map((r) => ({ subject: r.subject, milestone: m.phase_name || m.subject, start_date: r.start_date })));
+}
+
+const order_by = (row) => (row.required_by ? frappe.datetime.add_days(row.required_by, -cint(row.lead_time_days)) : null);
+
+frappe.ui.form.on(ITEM, {
+	// an item needed for an activity is on that activity's milestone, needed when it starts
+	activity(frm, cdt, cdn) {
+		const row = locals[cdt][cdn];
+		const found = activities_of(frm).filter((a) => a.subject === row.activity);
+		const match = found.find((a) => a.milestone === row.phase_name) || found[0];
+		if (!match) {
+			return;
+		}
+		row.phase_name = match.milestone;
+		if (cint(row.follows_schedule) || !row.required_by) {
+			Object.assign(row, { required_by: match.start_date, follows_schedule: 1 });
+		}
+		row.order_by = order_by(row);
+		frm.refresh_field(row.parentfield);
+	},
+	// a date typed in stays, whatever the schedule does
+	required_by(frm, cdt, cdn) {
+		const row = locals[cdt][cdn];
+		Object.assign(row, { follows_schedule: row.required_by ? 0 : 1 });
+		row.order_by = order_by(row);
+		frm.refresh_field(row.parentfield);
+	},
+	lead_time_days(frm, cdt, cdn) {
+		const row = locals[cdt][cdn];
+		row.order_by = order_by(row);
+		frm.refresh_field(row.parentfield);
+	},
+});
+
+frappe.ui.form.on("Project Activity Plan Subcontract", {
+	lead_time_days(frm, cdt, cdn) {
+		const row = locals[cdt][cdn];
+		row.engage_by = row.start_date ? frappe.datetime.add_days(row.start_date, -cint(row.lead_time_days)) : null;
+		frm.refresh_field("subcontracts");
+	},
+});
+
+// under each activity in the schedule: its items, local and imported, and its subcontractor
+function needs_of(frm) {
+	const lines = {};
+	const add = (milestone, activity, part, text) => {
+		const key = `${milestone}\n${activity || ""}`;
+		const at = (lines[key] = lines[key] || { local: [], imported: [], subcontract: [] });
+		at[part].push(text);
+	};
+	const item = (r) => [r.item_name || r.item_code, flt(r.qty), r.uom].filter(Boolean).join(" ");
+	(frm.doc.items || []).forEach((r) => add(r.phase_name, r.activity, "local", item(r)));
+	(frm.doc.import_items || []).forEach((r) => add(r.phase_name, r.activity, "imported", item(r)));
+	(frm.doc.subcontracts || []).forEach((r) =>
+		add(r.phase_name, r.activity, "subcontract", [r.subcontractor_name || r.subcontractor, r.engage_by ? __("engage by {0}", [frappe.datetime.str_to_user(r.engage_by)]) : ""].filter(Boolean).join(", ") || __("to choose"))
+	);
+	return (row, is_milestone) => {
+		const at = lines[`${is_milestone ? row.phase_name || row.subject : row.phase_name}\n${is_milestone ? "" : row.subject}`];
+		if (!at) {
+			return "";
+		}
+		const text = [
+			[__("Local"), at.local],
+			[__("Import"), at.imported],
+			[__("Subcontractor"), at.subcontract],
+		]
+			.filter(([, list]) => list.length)
+			.map(([label, list]) => `${label}: ${list.join(", ")}`)
+			.join(" · ");
+		const safe = frappe.utils.escape_html(text);
+		return `<div class="ms-small text-muted ms-needs" title="${safe}">${safe}</div>`;
+	};
 }
 
 function show_unplaced_stages(frm) {
@@ -96,7 +190,7 @@ function show_schedule(frm) {
 	if (!place) {
 		return; // until the site is migrated
 	}
-	const options = { error: frm.__schedule_error };
+	const options = { error: frm.__schedule_error, needs: needs_of(frm) };
 	if (frm.doc.docstatus === 1) {
 		frappe.xcall("project_management_muhick.muhick_projects.doctype.project_activity_plan.project_activity_plan.get_live_schedule", { plan: frm.doc.name }).then((result) =>
 			muhick.schedule.render(place.$wrapper, frm.doc.activities || [], { ...options, ...result, can_write: frappe.model.can_write("Task"), on_change: () => show_schedule(frm) })

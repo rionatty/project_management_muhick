@@ -811,7 +811,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Project Reports",
-   "link_count": 9,
+   "link_count": 12,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -877,6 +877,39 @@
    "label": "Procurement Plan",
    "link_count": 0,
    "link_to": "Procurement Plan",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Local Procurement Plan",
+   "link_count": 0,
+   "link_to": "Local Procurement Plan",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Import Procurement Plan",
+   "link_count": 0,
+   "link_to": "Import Procurement Plan",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Subcontractor Plan",
+   "link_count": 0,
+   "link_to": "Subcontractor Plan",
    "link_type": "Report",
    "onboard": 0,
    "type": "Link"
@@ -1288,7 +1321,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-11-09 14:00:00.000000",
+ "modified": "2026-11-17 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Muhick Projects",

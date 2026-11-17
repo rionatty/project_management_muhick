@@ -332,7 +332,10 @@ def get_phase_items(project: str, phase: str, material_request: str | None = Non
 
 
 def _plan_needs(project, phase) -> list:
-	"""What the approved activity plan's Items Required list for a milestone."""
+	"""What the approved activity plan lists for a milestone, local and imported: each item once, for all the activities
+	that need it, by the first date one does."""
+	from project_management_muhick.muhick_projects.doctype.project_activity_plan.project_activity_plan import plan_items
+
 	plan_name = frappe.db.get_value("Project Activity Plan", {"project": project, "docstatus": 1, "is_current": 1}, "name")
 	if not plan_name:
 		return []
@@ -340,11 +343,15 @@ def _plan_needs(project, phase) -> list:
 	row = next((r for r in plan.phases if r.phase == phase), None)
 	if not row:
 		return []
-	return [
-		{"item_code": item.item_code, "qty": item.qty, "required_by": item.required_by or row.planned_start}
-		for item in plan.items
-		if item.phase_name == row.phase_name
-	]
+	needs = {}
+	for item, _source in plan_items(plan):
+		if item.phase_name != row.phase_name:
+			continue
+		need = needs.setdefault(item.item_code, {"item_code": item.item_code, "qty": 0, "required_by": item.required_by or row.planned_start})
+		need["qty"] += flt(item.qty)
+		if item.required_by and str(item.required_by) < str(need["required_by"]):
+			need["required_by"] = item.required_by
+	return list(needs.values())
 
 
 def _nothing_to_load(project, needs) -> str:

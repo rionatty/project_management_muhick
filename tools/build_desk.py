@@ -91,6 +91,8 @@ CARDS = [
 		("Project Portfolio", "Project Portfolio", R), ("Project Cost Report", "Project Cost Report", R),
 		("Project Material Consumption", "Project Material Consumption", R), ("Phase Plan", "Phase Plan", R),
 		("Proposed vs Certified Valuations", "Proposed vs Certified Valuations", R), ("Procurement Plan", "Procurement Plan", R),
+		("Local Procurement Plan", "Local Procurement Plan", R), ("Import Procurement Plan", "Import Procurement Plan", R),
+		("Subcontractor Plan", "Subcontractor Plan", R),
 		("Retention Register", "Retention Register", R), ("Subcontractor Performance", "Subcontractor Performance", R),
 		("Equipment History", "Equipment History", R),
 	]),

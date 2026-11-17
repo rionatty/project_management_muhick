@@ -106,9 +106,17 @@ and certificates, retention, payments and the controls around them.
   each group; milestones and group tasks fold, and each subtask has a responsibility to filter by. Once
   approved, each milestone shows its tasks
   done and where it stands, on the plan and on the project, with the client's sign-off requested by email
-  and its date recorded. The Milestones tab holds weights, valuations and claims, and Items Required what
-  each milestone needs. The first approved dates stay as a baseline, and revisions state why the schedule
-  moved.
+  and its date recorded. The Milestones tab holds weights, valuations and claims. The first approved dates
+  stay as a baseline, and revisions state why the schedule moved.
+- The activity plan holds the procurement plan on three tabs. Local Procurement and Import Procurement list
+  the items each activity needs (or a milestone alone), as bought: each is needed on site when its activity
+  starts unless a date is typed, and is to be ordered its lead time before (the item's Lead Time in days to
+  start with). Subcontractors has a row for each activity the schedule gives a subcontractor, with the
+  proposed subcontractor, the lead time to bring them in and the engage-by date. The schedule shows each
+  activity's items and subcontractor under its name. The budget and the milestone material requests take
+  the items from both tabs. Reports Local Procurement Plan, Import Procurement Plan (with the consignment
+  carrying each item) and Subcontractor Plan (with its request for quotation and agreement) read the current
+  approved plan of each project, or the one awaiting approval, and flag what is late or due within two weeks.
 - Cash requisitions with accountability, weekly labour schedules and casual sheets, paid from the weekly payment
   plan. Cash goes on the person's account until they account for it; see Finance and controls.
 - Subcontract RFQ and evaluation, emailed or printed for the subcontractors with no budget or other bidders on it;

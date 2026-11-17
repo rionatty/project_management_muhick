@@ -25,6 +25,7 @@ muhick.schedule = (() => {
 		.muhick-schedule .ms-bar { position: relative; height: 14px; }
 		.muhick-schedule .ms-card { border-left: 2px solid; padding-left: 10px; margin-bottom: 10px; }
 		.muhick-schedule .ms-add { padding: 4px 0; font-size: var(--text-xs, 11px); }
+		.muhick-schedule .ms-needs { font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	</style>`;
 	const esc = (text) => frappe.utils.escape_html(text === null || text === undefined ? "" : String(text));
 	const utc = (value) => {
@@ -134,6 +135,8 @@ muhick.schedule = (() => {
 		}
 
 		const task_of = (row) => (live && live[row.task]) || {};
+		// what a row needs, from the plan's procurement tabs, shown under its name
+		const needs = options.needs || (() => "");
 		const is_done = (row) => task_of(row).status === "Completed" || flt(task_of(row).progress) >= 100;
 		const has_begun = (row) => task_of(row).status === "Working" || flt(task_of(row).progress) > 0;
 		const subtasks_of = (i) => (children[i].length ? children[i].flatMap(subtasks_of) : [i]);
@@ -196,7 +199,7 @@ muhick.schedule = (() => {
 			const group = children[i].length > 0;
 			const struck = live && !group && is_done(row) ? "text-decoration: line-through;" : "";
 			const count = group ? ` <span class="ms-small text-muted">${children[i].length === 1 ? __("1 subtask") : __("{0} subtasks", [children[i].length])}</span>` : "";
-			const name = `<div style="padding-left: ${depth * 16}px; ${struck}">${title(row)}${count}</div>`;
+			const name = `<div style="padding-left: ${depth * 16}px; ${struck}">${title(row)}${count}${needs(row, false)}</div>`;
 			let html = `<div class="ms-row ${group ? "ms-group" : ""}" data-schedule-row="${esc(row.row_id || i + 1)}" data-row-type="${group ? "group" : "subtask"}">${cells(row, i, name)}</div>`;
 			if (group && !state.folded.has(row.name)) {
 				html += children[i].map((child) => block(child, depth + 1)).join("");
@@ -238,7 +241,7 @@ muhick.schedule = (() => {
 						`<a class="ms-small" data-act="record" data-row="${i}" href="#">${__("Record sign-off")}</a>`;
 				}
 			}
-			const name = `<span>${title(row)}</span>${badge}${progress}`;
+			const name = `<span>${title(row)}</span>${badge}${progress}${needs(row, true)}`;
 			const shut = state.folded.has(row.name);
 			return (
 				`<div style="display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px;" data-milestone="${esc(row.row_id)}">` +
