@@ -147,6 +147,9 @@ def _on_state_change(doc, state, previous=None):
 		reason = (doc.get("rejection_reason") or "").strip()
 		notify([doc.owner], _("{0} was returned: {1}").format(label, f"{_(state)}. {reason}" if reason else _(state)), doc=doc)
 	elif state in APPROVED_STATES:
+		if doc.doctype == "Journal Entry" and previous not in PENDING_STATES:
+			# posted at once: by the system, for what was approved already, or by the Finance Manager
+			return
 		if doc.doctype == "Stock Entry" and previous not in PENDING_STATES:
 			# submitted directly with no approval step: only an issue to a project is announced
 			if doc.purpose == "Material Issue" and doc.project:

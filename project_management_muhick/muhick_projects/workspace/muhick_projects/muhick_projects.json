@@ -951,7 +951,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Procurement and Finance Reports",
-   "link_count": 11,
+   "link_count": 12,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -1072,6 +1072,17 @@
    "label": "Withholding Tax Register",
    "link_count": 0,
    "link_to": "Withholding Tax Register",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Payables Sheet",
+   "link_count": 0,
+   "link_to": "Payables Sheet",
    "link_type": "Report",
    "onboard": 0,
    "type": "Link"
@@ -1321,7 +1332,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-11-17 09:00:00.000000",
+ "modified": "2026-11-17 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Muhick Projects",

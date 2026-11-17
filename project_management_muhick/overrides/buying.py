@@ -433,6 +433,19 @@ def validate_purchase_invoice(doc, method=None):
 def before_submit_purchase_invoice(doc, method=None):
 	# an invoice with no purchase order commits the budget itself
 	_check_budget_past_order(doc, enforce=True)
+	# paid as it is booked: against the supplier's EFRIS invoice, as any payment to a supplier
+	if doc.get("is_paid") and not (doc.bill_no and doc.bill_date):
+		frappe.throw(
+			_("Record the supplier's invoice number and date before paying this invoice: suppliers are paid against their EFRIS invoice."),
+			title=_("Supplier Invoice Missing"),
+		)
+
+
+def before_update_after_submit_purchase_invoice(doc, method=None):
+	"""The supplier's invoice number and date, often known only when the supplier is paid, may be recorded on an invoice
+	already booked, checked as on a new one."""
+	if doc.has_value_changed("bill_no") or doc.has_value_changed("bill_date"):
+		doc.validate_supplier_invoice()
 
 
 def _validate_subcontract_invoice(doc):

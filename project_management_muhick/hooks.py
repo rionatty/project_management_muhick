@@ -145,14 +145,16 @@ doc_events = {
 		"on_update": "project_management_muhick.overrides.accounts.bank_details_changed",
 	},
 	"Journal Entry": {
-		"on_submit": "project_management_muhick.overrides.accounts.on_submit_journal_entry",
-		"on_cancel": "project_management_muhick.overrides.accounts.on_cancel_journal_entry",
+		"on_update": _track,
+		"on_submit": ["project_management_muhick.overrides.accounts.on_submit_journal_entry", _track],
+		"on_cancel": ["project_management_muhick.overrides.accounts.on_cancel_journal_entry", _track],
 		"on_trash": "project_management_muhick.muhick_finance.doctype.payment_plan.payment_plan.payment_deleted",
 	},
 	"Purchase Invoice": {
 		"before_validate": "project_management_muhick.overrides.buying.before_validate_purchase_invoice",
 		"validate": "project_management_muhick.overrides.buying.validate_purchase_invoice",
 		"before_submit": "project_management_muhick.overrides.buying.before_submit_purchase_invoice",
+		"before_update_after_submit": "project_management_muhick.overrides.buying.before_update_after_submit_purchase_invoice",
 		"on_update": _consignment_place,
 		"on_update_after_submit": _consignment_place,
 		"on_submit": "project_management_muhick.overrides.buying.on_submit_purchase_invoice",

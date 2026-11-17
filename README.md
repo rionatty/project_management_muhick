@@ -223,6 +223,25 @@ and certificates, retention, payments and the controls around them.
   means is closed as not executed, and one that cannot be raised is reported without stopping the others; Get
   leaves out payment requests whose invoice or order is paid. Once submitted the payment is linked on the line and carried along: the
   requisition shows what was paid, its order counts it, and the invoice takes it up as an advance.
+- A supplier is paid against their EFRIS invoice: a payment of an invoice is submitted only once the invoice carries the
+  supplier's invoice number and date. Most suppliers issue it only when they are about to be paid, so both can be added
+  to an invoice already booked, checked for a duplicate as on a new one; an invoice paid as it is booked needs them too.
+  A subcontractor's invoice made from the Service Receipt Note takes the supplier's withholding tax, as one made from an
+  order does, unless the agreement says it does not apply; with tax due and no Tax Withholding Category on the
+  supplier, the invoice is refused.
+- When a supplier is paid, whoever raised the order and the material request behind it, the payment request, the
+  requisition, the advance or the subcontract, and the project's manager, are told. The Finance Manager hears every day
+  of supplier invoices overdue.
+- Journal entries are approved by the Finance Manager. The Finance Officer's own go to them; one for something approved
+  already (paid from an approved payment plan, a requisition's accountability or its returned balance, an approved
+  expense claim's refund) posts at once, as do the Finance Manager's own and those the system makes, such as
+  depreciation.
+- The Payables Sheet lists what is owed to each supplier and when it falls due: invoices booked and not yet paid, and
+  orders not yet invoiced, since most suppliers invoice only when they are about to be paid. An order is due by its
+  requisition's terms (on credit, its credit days after the goods came or are due; on delivery, when they come; an
+  advance at once until it is paid), else by its payment schedule, and an advance paid comes off until the first invoice
+  takes it up. Amounts are in the company's currency; each line shows the payment plan it is on, with totals overdue,
+  due this week and on orders.
 - Bank facilities and the guarantees, bonds and letters of credit drawn on them, with expiry and
   quarterly fee reminders; funds lent between projects with approval.
 - Three-way match (order, what was accepted on the receipt, supplier invoice; rejected goods are not
@@ -355,11 +374,12 @@ and certificates, retention, payments and the controls around them.
 
 **Reports, dashboard and printing**
 
-- Twenty-nine reports: staff cash held, budget position, budget cash plan, project accountability, portfolio, material consumption, procurement status, phase
-  plan, proposed against certified valuations, retention, pending approvals, price trends,
-  equipment history, subcontractor and freight forwarder performance, bid register, bid margin comparison, bank facility
-  utilisation, resource envelope, funds needed by project, project funds statement, resource allocation register,
-  payment plan execution, withholding tax register, fuel
+- Thirty-three reports: budget cash plan, project accountability, project cost, portfolio, material consumption, phase
+  plan, proposed against certified valuations, procurement plan, local and import procurement plans, subcontractor plan,
+  retention, equipment history, subcontractor performance, pending approvals, three-way match exceptions, role
+  permission matrix, procurement status, price trends, freight forwarder performance, bid register, bid margin
+  comparison, staff cash held, payables sheet, payment plan execution, withholding tax register, bank facility
+  utilisation, resource envelope, funds needed by project, project funds statement, resource allocation register, fuel
   consumption and vehicle maintenance.
 - Project Accountability takes one project requisition by requisition: what was budgeted and requisitioned, given and
   spent, the balance and who owes it, a purchase's LPO, delivery and invoice side by side, and where each stands.

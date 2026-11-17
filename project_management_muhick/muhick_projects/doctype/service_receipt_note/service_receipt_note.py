@@ -14,7 +14,7 @@ the invoice takes up from the payment of that advance."""
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 from project_management_muhick.muhick_projects.doctype.subcontract_agreement.subcontract_agreement import update_position
 from project_management_muhick.muhick_projects.utils import phase_done
@@ -241,6 +241,17 @@ def make_purchase_invoice(source_name: str):
 			"description": _("Subcontracted work certified on {0}").format(note.name),
 		},
 	)
+	# filled as the standard fills an invoice made from an order or a receipt, which takes the supplier's withholding tax
+	invoice.run_method("set_missing_values")
+	if not cint(frappe.db.get_value("Subcontract Agreement", note.subcontract_agreement, "withholding_tax_applicable")):
+		invoice.apply_tds = 0
+	elif not invoice.apply_tds:
+		frappe.throw(
+			_(
+				"Withholding tax applies to agreement {0}, but supplier {1} has no Tax Withholding Category. Set it on the "
+				"supplier, or untick Withholding Tax Applies on the agreement if the subcontractor is exempt."
+			).format(note.subcontract_agreement, note.supplier)
+		)
 	# saved as a draft on the server so ERPNext fills accounts and taxes and the certified rate is kept
 	invoice.insert()
 	_take_up_advance(invoice, note)

@@ -683,6 +683,9 @@ PROPERTY_SETTERS = (
 	("Opportunity", "utm_source", "in_standard_filter", "1", "Check"),
 	# an approver group with nobody in it means everyone with its role decides, so it can be saved empty
 	("User Group", "user_group_members", "reqd", "0", "Check"),
+	# suppliers issue their EFRIS invoice when they are about to be paid, often after the invoice is booked
+	("Purchase Invoice", "bill_no", "allow_on_submit", "1", "Check"),
+	("Purchase Invoice", "bill_date", "allow_on_submit", "1", "Check"),
 )
 
 

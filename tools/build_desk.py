@@ -101,6 +101,7 @@ CARDS = [
 		("Freight Forwarder Performance", "Freight Forwarder Performance", R),
 		("Resource Envelope", "Resource Envelope", R), ("Bank Facility Utilisation", "Bank Facility Utilisation", R),
 		("Payment Plan Execution", "Payment Plan Execution", R), ("Withholding Tax Register", "Withholding Tax Register", R),
+		("Payables Sheet", "Payables Sheet", R),
 	]),
 	("Controls", [
 		("Pending Approvals", "Pending Approvals", R), ("Three Way Match Exceptions", "Three Way Match Exceptions", R),

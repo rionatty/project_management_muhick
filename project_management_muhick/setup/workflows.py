@@ -133,6 +133,29 @@ def _chain(originators, approvers, post_approval_editors=(), pending_editors=(),
 
 
 FULL_CHAIN = [(P_COO, COO), (P_FM, FM), (P_GM, GM)]
+# a journal entry for what was approved already: paid from an approved payment plan, a requisition's accountability or
+# the return of its balance, or the refund of an approved expense claim
+APPROVED_ELSEWHERE = "(doc.muhick_payment_plan or doc.muhick_requisition or doc.muhick_reimbursement_claim)"
+
+
+def _journal_entry():
+	"""Raised by the Finance Officer and approved by the Finance Manager. An entry for
+	what was approved already posts at once, and so does the Finance Manager's own. Entries the system makes, such as
+	depreciation, post as before: a workflow does not stop a document the system submits."""
+	states = (
+		_state(DRAFT, 0, FO, FM) + _state(P_FM, 0, FM) + _state(APPROVED, 1, FM) + _state(REJECTED, 0, FO, FM) + _state(CANCELLED, 2, FM)
+	)
+	transitions = (
+		_t(DRAFT, DIRECT, APPROVED, FO, APPROVED_ELSEWHERE)
+		+ _t(DRAFT, SUBMIT, P_FM, FO, f"not {APPROVED_ELSEWHERE}")
+		+ _t(DRAFT, DIRECT, APPROVED, FM)
+		+ _t(P_FM, APPROVE, APPROVED, FM)
+		+ _t(P_FM, REJECT, REJECTED, FM)
+		+ _t(REJECTED, SUBMIT, P_FM, FO)
+		+ _t(REJECTED, DIRECT, APPROVED, FM)
+		+ _t(APPROVED, CANCEL, CANCELLED, FM)
+	)
+	return states, transitions
 # a purchase for the office, with every request behind it an administration request
 IS_ADMINISTRATION = "doc.muhick_administration"
 
@@ -558,6 +581,7 @@ def get_workflows():
 		# administration
 		"Fuel Requisition": _fleet(final_step_gm=False),
 		"Vehicle Service Request": _fleet(final_step_gm=True),
+		"Journal Entry": _journal_entry(),
 	}
 
 

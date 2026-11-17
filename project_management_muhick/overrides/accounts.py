@@ -5,7 +5,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import flt, fmt_money
 
 from project_management_muhick.muhick_controls import matching, sod
 from project_management_muhick.muhick_finance import cash_requisition, funds
@@ -13,7 +13,9 @@ from project_management_muhick.muhick_projects import budget_engine
 from project_management_muhick.muhick_finance.doctype.payment_plan import payment_plan
 from project_management_muhick.muhick_finance.doctype.reimbursement_claim import reimbursement_claim
 from project_management_muhick.muhick_finance.doctype.resource_allocation import resource_allocation
-from project_management_muhick.utils.common import FINANCE_ROLES, FM, GM, PM, administration_order, get_settings, notify_roles
+from project_management_muhick.utils.common import (
+	FINANCE_ROLES, FM, GM, PM, administration_order, get_settings, notify, notify_roles, project_manager_of,
+)
 
 BANK_DETAILS = ("bank", "account_name", "bank_account_no", "iban", "branch_code", "party_type", "party")
 
@@ -42,9 +44,34 @@ def validate_payment_entry(doc, method=None):
 				title=_("Payment Blocked"),
 			)
 	sod.check_payment_entry(doc)
+	_check_supplier_invoices(doc)
 	_check_payment_plan(doc)
 	_attach_project(doc)
 	resource_allocation.check_transfer(doc)
+
+
+def _check_supplier_invoices(doc):
+	"""A supplier is paid against their EFRIS invoice: an invoice is paid only once it carries the supplier's invoice
+	number and date. Most suppliers issue it only when they are sure of payment, so it can be added to an invoice already
+	booked."""
+	if doc.docstatus != 1 or doc.payment_type != "Pay":
+		return
+	invoices = [r.reference_name for r in doc.get("references") or [] if r.reference_doctype == "Purchase Invoice" and flt(r.allocated_amount)]
+	if not invoices:
+		return
+	missing = frappe.get_all(
+		"Purchase Invoice",
+		filters={"name": ("in", invoices), "is_return": 0},
+		or_filters={"bill_no": ("is", "not set"), "bill_date": ("is", "not set")},
+		pluck="name",
+	)
+	if missing:
+		frappe.throw(
+			_("Record the supplier's invoice number and date on {0} before paying it: suppliers are paid against their EFRIS invoice.").format(
+				", ".join(sorted(missing))
+			),
+			title=_("Supplier Invoice Missing"),
+		)
 
 
 def _attach_project(doc):
@@ -79,6 +106,53 @@ def after_payment(doc, method=None):
 			_sync_claim_payment(ref.reference_name)
 	if doc.docstatus == 1:
 		funds.tell_finance_of_receipt(doc)
+		_tell_requesters(doc)
+
+
+def _tell_requesters(doc):
+	"""Whoever asked for what a supplier is paid for hears that it is paid: who raised the order and the material request
+	behind it, the payment request, the requisition, the advance or the subcontract, and the project's manager. Staff paid
+	their cash hear it from their requisition."""
+	if doc.payment_type != "Pay" or doc.party_type != "Supplier":
+		return
+	refs = doc.get("references") or []
+	invoices = [r.reference_name for r in refs if r.reference_doctype == "Purchase Invoice"]
+	orders = {r.reference_name for r in refs if r.reference_doctype == "Purchase Order"}
+	raised = {(r.reference_doctype, r.reference_name) for r in refs if r.reference_doctype == "Payment Request"}
+	raised.update(
+		(doctype, doc.get(field))
+		for doctype, field in (("Procurement Requisition", "muhick_procurement_requisition"), ("Subcontract Advance", "muhick_subcontract_advance"))
+		if doc.get(field)
+	)
+	if invoices:
+		orders.update(
+			frappe.get_all(
+				"Purchase Invoice Item", filters={"parent": ("in", invoices), "purchase_order": ("is", "set")}, pluck="purchase_order", distinct=True
+			)
+		)
+		raised.update(
+			("Subcontract Agreement", agreement)
+			for agreement in frappe.get_all(
+				"Purchase Invoice", filters={"name": ("in", invoices), "muhick_subcontract_agreement": ("is", "set")}, pluck="muhick_subcontract_agreement"
+			)
+		)
+	users = {frappe.db.get_value(doctype, name, "owner") for doctype, name in raised}
+	if orders:
+		users.update(frappe.get_all("Purchase Order", filters={"name": ("in", list(orders))}, pluck="owner"))
+		requests = frappe.get_all(
+			"Purchase Order Item", filters={"parent": ("in", list(orders)), "material_request": ("is", "set")}, pluck="material_request", distinct=True
+		)
+		if requests:
+			users.update(frappe.get_all("Material Request", filters={"name": ("in", requests)}, pluck="owner"))
+	projects = {doc.get("project")} | {funds.document_project(r.reference_doctype, r.reference_name) for r in refs}
+	users.update(project_manager_of(project) for project in projects if project)
+	users.discard(frappe.session.user)
+	paid_for = ", ".join(sorted({r.reference_name for r in refs})) or doc.name
+	notify(
+		[user for user in users if user],
+		_("{0} has been paid {1} for {2}.").format(doc.party_name or doc.party, fmt_money(doc.paid_amount, currency=doc.paid_from_account_currency), paid_for),
+		doc=doc,
+	)
 
 
 def _sync_claim_payment(sales_invoice):

@@ -8,9 +8,14 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, flt, fmt_money, formatdate, getdate, nowdate
 
-from project_management_muhick.utils.common import FINANCE_ROLES, GM, PRM, PRO, get_settings, notify, notify_roles, project_manager_of
+from project_management_muhick.utils.common import FINANCE_ROLES, FM, GM, PRM, PRO, get_settings, notify, notify_roles, project_manager_of
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+# what a supplier invoice still owes, in the company's currency: it is kept in the currency of the supplier's account
+IN_COMPANY_CURRENCY = (
+	"case when pi.party_account_currency = c.default_currency then pi.outstanding_amount "
+	"else pi.outstanding_amount * pi.conversion_rate end"
+)
 
 
 def send_daily_reminders():
@@ -127,12 +132,27 @@ def phases_starting():
 
 
 def payables_falling_due():
-	"""Tell Finance how many supplier invoices fall due soon and are not yet on a payment plan."""
+	"""Tell Finance how many supplier invoices fall due soon and are not yet on a payment plan, and the Finance Manager how
+	many are overdue."""
 	days = get_settings().payables_alert_days or 7
 	today = getdate(nowdate())
+	overdue = frappe.db.sql(
+		f"""
+		select count(*), sum({IN_COMPANY_CURRENCY}) from `tabPurchase Invoice` pi
+		inner join `tabCompany` c on c.name = pi.company
+		where pi.docstatus = 1 and pi.outstanding_amount > 0 and pi.due_date < %s
+		""",
+		(today,),
+	)
+	count, amount = overdue[0] if overdue else (0, 0)
+	if count:
+		notify_roles(
+			FM, _("{0} supplier invoice(s) totalling {1} are overdue.").format(count, frappe.format_value(amount, "Currency"))
+		)
 	due = frappe.db.sql(
-		"""
-		select count(*), sum(pi.outstanding_amount) from `tabPurchase Invoice` pi
+		f"""
+		select count(*), sum({IN_COMPANY_CURRENCY}) from `tabPurchase Invoice` pi
+		inner join `tabCompany` c on c.name = pi.company
 		where pi.docstatus = 1 and pi.outstanding_amount > 0 and pi.on_hold = 0 and pi.due_date <= %s
 			and not exists (
 				select 1 from `tabPayment Plan Line` l inner join `tabPayment Plan` p on p.name = l.parent
