@@ -681,6 +681,8 @@ PROPERTY_SETTERS = (
 	("Opportunity", "opportunity_owner", "in_list_view", "1", "Check"),
 	("Opportunity", "opportunity_owner", "in_standard_filter", "1", "Check"),
 	("Opportunity", "utm_source", "in_standard_filter", "1", "Check"),
+	# an approver group with nobody in it means everyone with its role decides, so it can be saved empty
+	("User Group", "user_group_members", "reqd", "0", "Check"),
 )
 
 

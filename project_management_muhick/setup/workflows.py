@@ -582,7 +582,9 @@ def setup_approver_groups(roles=()):
 	for role in sorted({*approving_roles(), *roles}):
 		name = approver_group(role)
 		if not frappe.db.exists("User Group", name):
-			frappe.get_doc({"doctype": "User Group", "name": name}).insert(ignore_permissions=True)
+			# the standard asks a group for a member; this one names nobody yet (the patch runs before the property
+			# setter that lifts that)
+			frappe.get_doc({"doctype": "User Group", "name": name}).insert(ignore_permissions=True, ignore_mandatory=True)
 
 
 def setup_workflows(force=False, doctypes=None):

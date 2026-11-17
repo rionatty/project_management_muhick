@@ -247,6 +247,8 @@ def leave_approver_groups(doc, method=None):
 			group = frappe.get_doc("User Group", row.parent)
 			group.set("user_group_members", [member for member in group.user_group_members if member.user != doc.name])
 			group.flags.ignore_permissions = True
+			# its last member gone, the group is empty: everyone with the role
+			group.flags.ignore_mandatory = True
 			group.save()
 
 
