@@ -17,6 +17,19 @@
  "owner": "Administrator",
  "parent_icon": "Project Management Muhick",
  "restrict_removal": 0,
- "roles": [],
+ "roles": [
+  {
+   "role": "Finance Manager"
+  },
+  {
+   "role": "Finance Officer"
+  },
+  {
+   "role": "General Manager"
+  },
+  {
+   "role": "Chief Operating Officer"
+  }
+ ],
  "standard": 1
 }
