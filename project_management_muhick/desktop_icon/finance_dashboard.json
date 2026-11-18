@@ -1,0 +1,22 @@
+{
+ "app": "project_management_muhick",
+ "creation": "2026-11-18 09:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon": "accounting",
+ "icon_type": "Link",
+ "idx": 2,
+ "label": "Finance Dashboard",
+ "link_to": "Finance Dashboard",
+ "link_type": "Workspace Sidebar",
+ "logo_url": "/assets/project_management_muhick/images/muhick-logo.svg",
+ "modified": "2026-11-18 09:00:00.000000",
+ "modified_by": "Administrator",
+ "name": "Finance Dashboard",
+ "owner": "Administrator",
+ "parent_icon": "Project Management Muhick",
+ "restrict_removal": 0,
+ "roles": [],
+ "standard": 1
+}

@@ -655,7 +655,19 @@ for _app in ("frappe", "erpnext", "hrms"):
 				_bucket.add(json.load(open(_path, encoding="utf-8"))["name"])
 			except Exception:  # noqa: BLE001
 				pass
+# custom charts read their figures from a chart source, ours or a standard one
+SOURCES = {d["name"] for _, d in _load("**/dashboard_chart_source/*/*.json")}
+for _app in ("frappe", "erpnext", "hrms"):
+	for _path in glob.glob(os.path.join(SRC, _app, _app, "**", "dashboard_chart_source", "*", "*.json"), recursive=True):
+		try:
+			SOURCES.add(json.load(open(_path, encoding="utf-8"))["name"])
+		except Exception:  # noqa: BLE001
+			pass
 for name, d in CARDS.items():
+	if d.get("type") == "Custom":
+		if not resolve(d.get("method") or ""):
+			err(f"number card {name}: method {d.get('method')} does not exist")
+		continue
 	dt = d.get("document_type")
 	if dt not in ALL:
 		err(f"number card {name}: unknown doctype {dt}")
@@ -669,6 +681,10 @@ for name, d in CARDS.items():
 				if v not in opts.split("\n"):
 					err(f"number card {name}: '{v}' is not an option of {dt}.{f[1]}")
 for name, d in CHARTS.items():
+	if d.get("chart_type") == "Custom":
+		if d.get("source") not in SOURCES:
+			err(f"chart {name}: unknown chart source {d.get('source')}")
+		continue
 	dt = d.get("document_type")
 	if dt not in ALL:
 		err(f"chart {name}: unknown doctype {dt}")

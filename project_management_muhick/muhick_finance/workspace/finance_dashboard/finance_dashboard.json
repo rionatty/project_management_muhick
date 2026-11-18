@@ -1,0 +1,527 @@
+{
+ "app": "project_management_muhick",
+ "charts": [
+  {
+   "chart_name": "Cash by Account",
+   "label": "Cash by Account"
+  },
+  {
+   "chart_name": "Payables by Due",
+   "label": "Payables by Due"
+  },
+  {
+   "chart_name": "Income by Source",
+   "label": "Income by Source"
+  },
+  {
+   "chart_name": "Spending by Department",
+   "label": "Spending by Department"
+  },
+  {
+   "chart_name": "Project Budget and Cost",
+   "label": "Project Budget and Cost"
+  }
+ ],
+ "content": "[{\"id\": \"5P1nvecWbo\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Finance</b></span>\", \"col\": 12}}, {\"id\": \"yuFTBSknR3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Cash and Bank\", \"col\": 4}}, {\"id\": \"aoIdxanrwV\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Receivable from Clients\", \"col\": 4}}, {\"id\": \"gK86HnyjnL\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Payable to Suppliers\", \"col\": 4}}, {\"id\": \"ogFBnd25Dl\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Overdue to Suppliers\", \"col\": 4}}, {\"id\": \"09Jq7Nj1z3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Owed on Orders Not Invoiced\", \"col\": 4}}, {\"id\": \"yXUwdeU5sv\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Staff Cash to Account For\", \"col\": 4}}, {\"id\": \"M4RMyPQjzV\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Bank Facilities Available\", \"col\": 4}}, {\"id\": \"rRSvZOXhVm\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Funds Not Allocated to Milestones\", \"col\": 4}}, {\"id\": \"ZKr18BE48O\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Payment Plans Awaiting Approval\", \"col\": 4}}, {\"id\": \"jJje6VMpyD\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Cash by Account\", \"col\": 6}}, {\"id\": \"AIbr29zfGm\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Payables by Due\", \"col\": 6}}, {\"id\": \"3dwcgEqOIz\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Income by Source\", \"col\": 6}}, {\"id\": \"yVSVmgZ1Ck\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Spending by Department\", \"col\": 6}}, {\"id\": \"bZJc8Ed4kj\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Projects</b></span>\", \"col\": 12}}, {\"id\": \"lCHjvV8ztS\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Contract Value of Open Projects\", \"col\": 4}}, {\"id\": \"0SrlwS0AUL\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Certified This Year\", \"col\": 4}}, {\"id\": \"b3v8LQK9D6\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Received from Clients This Year\", \"col\": 4}}, {\"id\": \"mTwjoijArT\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Forecast Margin of Open Projects\", \"col\": 4}}, {\"id\": \"N1R4HOA0NO\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Certificates to Invoice\", \"col\": 4}}, {\"id\": \"Ea1899j54x\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Requisitions to Account For\", \"col\": 4}}, {\"id\": \"J03Sk5ArqV\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Project Budget and Cost\", \"col\": 12}}, {\"id\": \"NmyYtWI7Sv\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Procurement</b></span>\", \"col\": 12}}, {\"id\": \"QQ29bgXEQo\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Placed This Month\", \"col\": 4}}, {\"id\": \"K7k5CnLToH\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Awaiting Approval\", \"col\": 4}}, {\"id\": \"ohVz7MGAAI\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Sales</b></span>\", \"col\": 12}}, {\"id\": \"pRP4F66EsG\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Spent on Bids This Year\", \"col\": 4}}, {\"id\": \"oksly3JMuN\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Bid Securities Running\", \"col\": 4}}, {\"id\": \"VXLuhuYukV\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Bids in Progress\", \"col\": 4}}, {\"id\": \"ygQzlOh0VI\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Administration</b></span>\", \"col\": 12}}, {\"id\": \"vyekpeNDFS\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Fleet Spending This Month\", \"col\": 4}}, {\"id\": \"ypeabSIO7k\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Reports and Documents</b></span>\", \"col\": 12}}, {\"id\": \"df5I1xaclB\", \"type\": \"card\", \"data\": {\"card_name\": \"Finance Reports\", \"col\": 4}}, {\"id\": \"Ne4ajX9UBV\", \"type\": \"card\", \"data\": {\"card_name\": \"Accounts Reports\", \"col\": 4}}, {\"id\": \"s6fKSyUj6J\", \"type\": \"card\", \"data\": {\"card_name\": \"Finance Documents\", \"col\": 4}}]",
+ "creation": "2026-11-18 09:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "accounting",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Finance Dashboard",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Finance Reports",
+   "link_count": 11,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Finance Summary",
+   "link_count": 0,
+   "link_to": "Finance Summary",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Payables Sheet",
+   "link_count": 0,
+   "link_to": "Payables Sheet",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Milestone Funds",
+   "link_count": 0,
+   "link_to": "Milestone Funds",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Payment Plan Execution",
+   "link_count": 0,
+   "link_to": "Payment Plan Execution",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Resource Envelope",
+   "link_count": 0,
+   "link_to": "Resource Envelope",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Funds Needed by Project",
+   "link_count": 0,
+   "link_to": "Funds Needed by Project",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Project Funds Statement",
+   "link_count": 0,
+   "link_to": "Project Funds Statement",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Staff Cash Held",
+   "link_count": 0,
+   "link_to": "Staff Cash Held",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Withholding Tax Register",
+   "link_count": 0,
+   "link_to": "Withholding Tax Register",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Bank Facility Utilisation",
+   "link_count": 0,
+   "link_to": "Bank Facility Utilisation",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Project Cost Report",
+   "link_count": 0,
+   "link_to": "Project Cost Report",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Accounts Reports",
+   "link_count": 11,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Accounts Payable",
+   "link_count": 0,
+   "link_to": "Accounts Payable",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Accounts Receivable",
+   "link_count": 0,
+   "link_to": "Accounts Receivable",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "General Ledger",
+   "link_count": 0,
+   "link_to": "General Ledger",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Trial Balance",
+   "link_count": 0,
+   "link_to": "Trial Balance",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Profit and Loss Statement",
+   "link_count": 0,
+   "link_to": "Profit and Loss Statement",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Balance Sheet",
+   "link_count": 0,
+   "link_to": "Balance Sheet",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Cash Flow",
+   "link_count": 0,
+   "link_to": "Cash Flow",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Budget Variance Report",
+   "link_count": 0,
+   "link_to": "Budget Variance Report",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Profitability Analysis",
+   "link_count": 0,
+   "link_to": "Profitability Analysis",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Bank Reconciliation Statement",
+   "link_count": 0,
+   "link_to": "Bank Reconciliation Statement",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Fixed Asset Register",
+   "link_count": 0,
+   "link_to": "Fixed Asset Register",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Finance Documents",
+   "link_count": 10,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Payment Plan",
+   "link_count": 0,
+   "link_to": "Payment Plan",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Milestone Allocation",
+   "link_count": 0,
+   "link_to": "Milestone Allocation",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Resource Allocation",
+   "link_count": 0,
+   "link_to": "Resource Allocation",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Payment Entry",
+   "link_count": 0,
+   "link_to": "Payment Entry",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Journal Entry",
+   "link_count": 0,
+   "link_to": "Journal Entry",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Purchase Invoice",
+   "link_count": 0,
+   "link_to": "Purchase Invoice",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Sales Invoice",
+   "link_count": 0,
+   "link_to": "Sales Invoice",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Reimbursement Claim",
+   "link_count": 0,
+   "link_to": "Reimbursement Claim",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Bank Facility",
+   "link_count": 0,
+   "link_to": "Bank Facility",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Bank Instrument",
+   "link_count": 0,
+   "link_to": "Bank Instrument",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-11-18 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Muhick Finance",
+ "name": "Finance Dashboard",
+ "number_cards": [
+  {
+   "label": "Cash and Bank",
+   "number_card_name": "Cash and Bank"
+  },
+  {
+   "label": "Receivable from Clients",
+   "number_card_name": "Receivable from Clients"
+  },
+  {
+   "label": "Payable to Suppliers",
+   "number_card_name": "Payable to Suppliers"
+  },
+  {
+   "label": "Overdue to Suppliers",
+   "number_card_name": "Overdue to Suppliers"
+  },
+  {
+   "label": "Owed on Orders Not Invoiced",
+   "number_card_name": "Owed on Orders Not Invoiced"
+  },
+  {
+   "label": "Staff Cash to Account For",
+   "number_card_name": "Staff Cash to Account For"
+  },
+  {
+   "label": "Bank Facilities Available",
+   "number_card_name": "Bank Facilities Available"
+  },
+  {
+   "label": "Funds Not Allocated to Milestones",
+   "number_card_name": "Funds Not Allocated to Milestones"
+  },
+  {
+   "label": "Payment Plans Awaiting Approval",
+   "number_card_name": "Payment Plans Awaiting Approval"
+  },
+  {
+   "label": "Contract Value of Open Projects",
+   "number_card_name": "Contract Value of Open Projects"
+  },
+  {
+   "label": "Certified This Year",
+   "number_card_name": "Certified This Year"
+  },
+  {
+   "label": "Received from Clients This Year",
+   "number_card_name": "Received from Clients This Year"
+  },
+  {
+   "label": "Forecast Margin of Open Projects",
+   "number_card_name": "Forecast Margin of Open Projects"
+  },
+  {
+   "label": "Certificates to Invoice",
+   "number_card_name": "Certificates to Invoice"
+  },
+  {
+   "label": "Requisitions to Account For",
+   "number_card_name": "Requisitions to Account For"
+  },
+  {
+   "label": "Orders Placed This Month",
+   "number_card_name": "Orders Placed This Month"
+  },
+  {
+   "label": "Orders Awaiting Approval",
+   "number_card_name": "Orders Awaiting Approval"
+  },
+  {
+   "label": "Spent on Bids This Year",
+   "number_card_name": "Spent on Bids This Year"
+  },
+  {
+   "label": "Bid Securities Running",
+   "number_card_name": "Bid Securities Running"
+  },
+  {
+   "label": "Bids in Progress",
+   "number_card_name": "Bids in Progress"
+  },
+  {
+   "label": "Fleet Spending This Month",
+   "number_card_name": "Fleet Spending This Month"
+  }
+ ],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "restrict_to_domain": "",
+ "roles": [
+  {
+   "role": "Finance Manager"
+  },
+  {
+   "role": "Finance Officer"
+  },
+  {
+   "role": "General Manager"
+  },
+  {
+   "role": "Chief Operating Officer"
+  }
+ ],
+ "sequence_id": 31.0,
+ "shortcuts": [],
+ "title": "Finance Dashboard",
+ "type": "Workspace"
+}

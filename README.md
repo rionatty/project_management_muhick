@@ -374,7 +374,7 @@ and certificates, retention, payments and the controls around them.
 
 **Reports, dashboard and printing**
 
-- Thirty-four reports: milestone funds, budget cash plan, project accountability, project cost, portfolio, material consumption, phase
+- Thirty-five reports: finance summary, milestone funds, budget cash plan, project accountability, project cost, portfolio, material consumption, phase
   plan, proposed against certified valuations, procurement plan, local and import procurement plans, subcontractor plan,
   retention, equipment history, subcontractor performance, pending approvals, three-way match exceptions, role
   permission matrix, procurement status, price trends, freight forwarder performance, bid register, bid margin
@@ -412,6 +412,18 @@ and certificates, retention, payments and the controls around them.
 - Every table in the desk with more columns than the page has room for scrolls sideways, with a bar always in sight
   and each column wide enough to read an amount in full.
 - A workspace with six number cards and two charts.
+- A Finance Dashboard, with its own icon, for Finance and management: a section per department with live figures.
+  Finance: cash and bank, receivable from clients, payable and overdue to suppliers, owed on orders not invoiced, staff
+  cash to account for, bank facilities available, funds not allocated to milestones, payment plans awaiting approval,
+  with charts of cash by account, payables by when due, income by source and spending by department (cost centre) over
+  twelve months. Projects: contract value, certified and received this year, forecast margin, certificates to invoice,
+  requisitions to account for, and each project's budget against committed and actual cost. Procurement: orders placed
+  this month and awaiting approval. Sales: spent on bids this year, bid securities running, bids in progress.
+  Administration: fuel and vehicle servicing this month. Its menu lists the finance reports and documents and the
+  standard ones (ageing, ledger, trial balance, profit and loss, balance sheet, cash flow, budget variance, profitability,
+  bank reconciliation, asset register).
+- The Finance Summary report gives the same across the departments for a period: flows for the period and the fiscal
+  year to date, positions as they stand, then income by source and spending by department.
 - An "Approval Form" print format for each of the 23 documents that are submitted: the document,
   the record of who approved it and when, and signature boxes. Pick it in the print view, or make
   it the default for a document in Customize Form.
