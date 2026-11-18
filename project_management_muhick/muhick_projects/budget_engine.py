@@ -8,9 +8,12 @@ Definitions:
 Committed   Every approved obligation, at full value, from the moment it is approved:
             purchase order lines, supplier invoices raised without an order, subcontract
             agreements, cash requisitions, casual sheets, expense claims, stock charged from
-            the stores and what winning the bid cost.
-Actual      Cost incurred: supplier invoices, accounted requisitions, casual sheets, expense
-            claims, stock charged from the stores and what was spent winning the bid.
+            the stores, landed costs of imported goods, costs posted by journal entry and what
+            winning the bid cost.
+Actual      Cost incurred: supplier invoices, goods received and work certified that are not
+            invoiced yet, accounted requisitions, casual sheets, expense claims, stock charged
+            from the stores, landed costs, costs posted by journal entry and what was spent
+            winning the bid.
 Paid        The part of the above that has been settled.
 Available   Current budget less committed.
 """
@@ -26,6 +29,12 @@ from project_management_muhick.utils import calc
 from project_management_muhick.utils.common import setting, user_has_any_role
 
 UNALLOCATED = ""
+# journal entries counted through the documents that made them (requisitions, payment plans, expense claims)
+OWN_JOURNALS = ("muhick_requisition", "muhick_payment_plan", "muhick_reimbursement_claim")
+# journal entries that are not a cost of the project: equipment is charged by its hire, opening figures are on the budget
+NOT_PROJECT_COST = ("Depreciation Entry", "Asset Disposal", "Exchange Rate Revaluation", "Exchange Gain Or Loss", "Opening Entry")
+# the stock add-on's link from the charge invoices it makes to their landed cost voucher, where that app is installed
+LANDED_COST_REFERENCE = "custom_landed_cost_voucher_reference"
 # the budget's sections that hold what is requested from procurement
 GOODS_SECTIONS = ("Equipment", "Installation Materials", "Tools and Equipment")
 RANK = {"Not Applicable": 0, "Within Budget": 1, "Exceeds Budget": 2, "Not Budgeted": 3}
@@ -143,16 +152,39 @@ def get_position(project) -> dict:
 	pos = defaultdict(_empty)
 
 	_purchase_orders(project, pos)
+	_received_not_invoiced(project, pos)
 	_purchase_invoices(project, pos)
+	_landed_costs(project, pos)
 	_subcontracts(project, pos)
+	_certified_not_invoiced(project, pos)
 	_requisitions(project, pos)
 	_casual_sheets(project, pos)
 	_reimbursement_claims(project, pos)
 	_equipment_hire(project, pos)
 	_store_charges(project, pos)
 	_bid_costs(project, pos)
+	_journal_costs(project, pos)
 
 	return {k or UNALLOCATED: v for k, v in pos.items()}
+
+
+def company_currency(company) -> str | None:
+	return frappe.get_cached_value("Company", company, "default_currency") if company else None
+
+
+def in_company_currency(amount, account_currency, company, rate) -> float:
+	"""An amount kept in the currency of a supplier's account (an order's advance, an invoice's outstanding), in the
+	company's: as it is when the account is in the company's currency, else at the document's rate."""
+	if not account_currency or account_currency == company_currency(company):
+		return flt(amount)
+	return flt(amount) * flt(rate or 1)
+
+
+def party_total(row) -> float:
+	"""An invoice's total in the currency its outstanding amount is kept in: the supplier account's."""
+	if row.party_account_currency and row.party_account_currency != company_currency(row.company):
+		return flt(row.rounded_total) or flt(row.grand_total)
+	return flt(row.base_rounded_total) or flt(row.base_grand_total)
 
 
 def _purchase_orders(project, pos):
@@ -161,7 +193,7 @@ def _purchase_orders(project, pos):
 	rows = frappe.db.sql(
 		"""
 		select poi.parent as po, ifnull(poi.muhick_cost_code, '') as cost_code,
-			po.status, po.conversion_rate, po.advance_paid, po.base_grand_total,
+			po.status, po.conversion_rate, po.advance_paid, po.base_grand_total, po.company, po.party_account_currency,
 			sum(poi.base_net_amount) as base_net_amount,
 			sum(greatest(ifnull(poi.billed_amt, 0), ifnull(poi.received_qty, 0) * ifnull(poi.rate, 0))) as used_amount
 		from `tabPurchase Order Item` poi
@@ -183,7 +215,7 @@ def _purchase_orders(project, pos):
 
 		# paid on an order = the larger of its advance and what was paid on its invoices,
 		# so an advance later allocated to an invoice is never counted twice
-		advance_base = flt(r.advance_paid) * flt(r.conversion_rate or 1)
+		advance_base = in_company_currency(r.advance_paid, r.party_account_currency, r.company, r.conversion_rate)
 		advance_ratio = min(advance_base / flt(r.base_grand_total), 1) if flt(r.base_grand_total) > 0 else 0
 		advance_net = flt(r.base_net_amount) * advance_ratio
 		pos[r.cost_code]["paid"] += max(advance_net, invoice_paid.pop((r.po, r.cost_code), 0.0))
@@ -198,7 +230,8 @@ def _invoice_paid_by_order(project) -> dict:
 	rows = frappe.db.sql(
 		"""
 		select ifnull(pii.purchase_order, '') as po, ifnull(pii.muhick_cost_code, '') as cost_code,
-			pii.base_net_amount, pi.grand_total, pi.outstanding_amount
+			pii.base_net_amount, pi.company, pi.party_account_currency, pi.grand_total, pi.rounded_total,
+			pi.base_grand_total, pi.base_rounded_total, pi.outstanding_amount
 		from `tabPurchase Invoice Item` pii
 		inner join `tabPurchase Invoice` pi on pi.name = pii.parent
 		where pi.docstatus = 1 and pi.is_return = 0 and pii.project = %(project)s
@@ -208,8 +241,78 @@ def _invoice_paid_by_order(project) -> dict:
 	)
 	paid = defaultdict(float)
 	for r in rows:
-		paid[(r.po, r.cost_code)] += flt(r.base_net_amount) * calc.paid_share(r.grand_total, r.outstanding_amount)
+		paid[(r.po, r.cost_code)] += flt(r.base_net_amount) * calc.paid_share(party_total(r), r.outstanding_amount)
 	return paid
+
+
+def _received_not_invoiced(project, pos):
+	"""Goods are a cost from the day they arrive, though most suppliers invoice only when they are about to be paid: what
+	was received on an order and is not invoiced yet is actual cost too, until its invoice takes its place."""
+	for r in frappe.db.sql(
+		"""
+		select ifnull(poi.muhick_cost_code, '') as cost_code,
+			sum(greatest(ifnull(poi.received_qty, 0) * ifnull(poi.rate, 0) - ifnull(poi.billed_amt, 0), 0) * ifnull(po.conversion_rate, 1)) as amount
+		from `tabPurchase Order Item` poi
+		inner join `tabPurchase Order` po on po.name = poi.parent
+		where po.docstatus = 1 and poi.project = %(project)s
+		group by ifnull(poi.muhick_cost_code, '')
+		""",
+		{"project": project},
+		as_dict=True,
+	):
+		pos[r.cost_code]["actual"] += flt(r.amount)
+
+
+def _landed_costs(project, pos):
+	"""What it cost to land imported goods (freight, duty, clearing), spread over them by the landed cost voucher, is the
+	project's where the goods were received for it, under their order line's cost code. It is paid as the voucher's charge
+	invoices are."""
+	rows = frappe.db.sql(
+		"""
+		select lcv.name as voucher, ifnull(poi.muhick_cost_code, '') as cost_code, sum(lci.applicable_charges) as amount
+		from `tabLanded Cost Item` lci
+		inner join `tabLanded Cost Voucher` lcv on lcv.name = lci.parent
+		inner join `tabPurchase Receipt Item` line on line.name = lci.purchase_receipt_item
+		left join `tabPurchase Order Item` poi on poi.name = line.purchase_order_item
+		where lcv.docstatus = 1 and lci.receipt_document_type = 'Purchase Receipt' and line.project = %(project)s
+		group by lcv.name, ifnull(poi.muhick_cost_code, '')
+		union all
+		select lcv.name, ifnull(line.muhick_cost_code, ''), sum(lci.applicable_charges)
+		from `tabLanded Cost Item` lci
+		inner join `tabLanded Cost Voucher` lcv on lcv.name = lci.parent
+		inner join `tabPurchase Invoice Item` line on line.name = lci.purchase_receipt_item
+		where lcv.docstatus = 1 and lci.receipt_document_type = 'Purchase Invoice' and line.project = %(project)s
+		group by lcv.name, ifnull(line.muhick_cost_code, '')
+		""",
+		{"project": project},
+		as_dict=True,
+	)
+	if not rows:
+		return
+	paid = _landed_cost_paid({row.voucher for row in rows})
+	for r in rows:
+		bucket = pos[r.cost_code]
+		bucket["committed"] += flt(r.amount)
+		bucket["actual"] += flt(r.amount)
+		bucket["paid"] += flt(r.amount) * paid.get(r.voucher, 0.0)
+
+
+def _landed_cost_paid(vouchers) -> dict:
+	"""{voucher: share of its charges paid}, from the charge invoices made for it, where they are made from it."""
+	if not frappe.get_meta("Purchase Invoice").has_field(LANDED_COST_REFERENCE):
+		return {}
+	totals = defaultdict(lambda: [0.0, 0.0])
+	fields = [
+		f"{LANDED_COST_REFERENCE} as voucher", "company", "party_account_currency", "grand_total", "rounded_total",
+		"base_grand_total", "base_rounded_total", "outstanding_amount", "conversion_rate",
+	]
+	for row in frappe.get_all(
+		"Purchase Invoice", filters={LANDED_COST_REFERENCE: ("in", list(vouchers)), "docstatus": 1}, fields=fields
+	):
+		total = flt(row.base_rounded_total) or flt(row.base_grand_total)
+		totals[row.voucher][0] += total
+		totals[row.voucher][1] += total * calc.paid_share(party_total(row), row.outstanding_amount)
+	return {voucher: (paid / total if total else 0.0) for voucher, (total, paid) in totals.items()}
 
 
 def _purchase_invoices(project, pos):
@@ -248,6 +351,25 @@ def _subcontracts(project, pos):
 		amount = r.certified_to_date if r.status == "Completed" else r.contract_amount
 		pos[r.cost_code or UNALLOCATED]["committed"] += flt(amount)
 		pos[r.cost_code or UNALLOCATED]["paid"] += max(flt(r.advance_paid) - flt(r.advance_recovered), 0)
+
+
+def _certified_not_invoiced(project, pos):
+	"""Subcontracted work is a cost once it is certified: a submitted Service Receipt Note is actual cost until its
+	invoice is booked and takes its place."""
+	for r in frappe.db.sql(
+		"""
+		select ifnull(note.cost_code, '') as cost_code, sum(note.gross_amount) as amount
+		from `tabService Receipt Note` note
+		where note.docstatus = 1 and note.project = %(project)s
+			and not exists (
+				select 1 from `tabPurchase Invoice` pi where pi.muhick_service_receipt_note = note.name and pi.docstatus = 1
+			)
+		group by ifnull(note.cost_code, '')
+		""",
+		{"project": project},
+		as_dict=True,
+	):
+		pos[r.cost_code]["actual"] += flt(r.amount)
 
 
 def _requisitions(project, pos):
@@ -379,6 +501,55 @@ def _bid_costs(project, pos):
 	bucket = pos[setting("bid_cost_code") or UNALLOCATED]
 	for key, amount in bid_costs_position([opportunity])[opportunity].items():
 		bucket[key] += amount
+
+
+def _cost_codes_by_account() -> dict:
+	"""{expense account: cost code}, for the accounts exactly one cost code posts to."""
+	codes = defaultdict(set)
+	for row in frappe.get_all("Cost Code", filters={"expense_account": ("is", "set"), "disabled": 0}, fields=["name", "expense_account"]):
+		codes[row.expense_account].add(row.name)
+	return {account: names.pop() for account, names in codes.items() if len(names) == 1}
+
+
+def _journal_costs(project, pos):
+	"""Costs Finance posts to the project by journal entry (payroll, insurance, permits, accruals), under the cost code of
+	the expense account posted to, else outside the budgeted cost codes. Paid when the entry posts to a bank or cash
+	account. Entries this app makes for requisitions, payment plans and expense claims are counted through those
+	documents, and depreciation, exchange differences and opening entries are not costs of the project."""
+	meta = frappe.get_meta("Journal Entry")
+	own = "".join(f" and ifnull(je.{field}, '') = ''" for field in OWN_JOURNALS if meta.has_field(field))
+	rows = frappe.db.sql(
+		f"""
+		select gle.voucher_no, gle.account, sum(gle.debit - gle.credit) as amount
+		from `tabGL Entry` gle
+		inner join `tabAccount` account on account.name = gle.account
+		inner join `tabJournal Entry` je on je.name = gle.voucher_no
+		where gle.is_cancelled = 0 and gle.voucher_type = 'Journal Entry' and gle.project = %(project)s
+			and account.root_type = 'Expense' and je.voucher_type not in %(skip)s{own}
+		group by gle.voucher_no, gle.account
+		""",
+		{"project": project, "skip": NOT_PROJECT_COST},
+		as_dict=True,
+	)
+	if not rows:
+		return
+	paid = set(
+		frappe.db.sql_list(
+			"""
+			select distinct gle.voucher_no from `tabGL Entry` gle inner join `tabAccount` account on account.name = gle.account
+			where gle.is_cancelled = 0 and gle.voucher_type = 'Journal Entry' and gle.voucher_no in %(vouchers)s
+				and account.account_type in ('Bank', 'Cash')
+			""",
+			{"vouchers": tuple({row.voucher_no for row in rows})},
+		)
+	)
+	code_of = _cost_codes_by_account()
+	for r in rows:
+		bucket = pos[code_of.get(r.account, UNALLOCATED)]
+		bucket["committed"] += flt(r.amount)
+		bucket["actual"] += flt(r.amount)
+		if r.voucher_no in paid:
+			bucket["paid"] += flt(r.amount)
 
 
 # ------------------------------------------------------------------ persist

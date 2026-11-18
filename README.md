@@ -519,9 +519,17 @@ again: it only creates what is missing.
   - Committed: approved purchase order lines at full value (a closed order counts what was received
     or billed), supplier invoices raised without an order, approved subcontracts, requisitions,
     casual sheets, expense claims, company equipment held by the project at its daily hire rate,
-    and stock charged to the project from the company's own stores.
-  - Actual: supplier invoices, accounted requisitions, casual sheets, expense claims and stock
-    charged from the stores.
+    stock charged to the project from the company's own stores, the landed costs of goods imported
+    for it, and costs Finance posts to it by journal entry.
+  - Actual: supplier invoices; goods received and subcontracted work certified that are not invoiced
+    yet, since suppliers often invoice only when paid; accounted requisitions, casual sheets, expense
+    claims, stock charged from the stores, landed costs and journal entry costs. A journal entry goes to
+    the cost code whose expense account it posts to; entries this app makes for requisitions, payment
+    plans and expense claims are counted through those, and depreciation, exchange differences and
+    opening entries are left out.
+  - Paid: an amount kept in the currency of the supplier's account (an order's advance, an invoice
+    still owed) is read in that currency, so a dollar order on a shilling account is not converted twice.
+  - The Project Cost Report works each project out afresh from the transactions when it runs, with a total.
   - Available: Current Budget less Committed.
   - Forecast Final Cost: Committed plus the estimate to complete.
 - **Material bought on a project's own purchase order** is committed by that order. Receive it into

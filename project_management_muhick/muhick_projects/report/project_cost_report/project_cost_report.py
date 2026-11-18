@@ -2,10 +2,13 @@
 # For license information, please see license.txt
 
 """Budget position: Original Budget, Approved Variations, Current Budget, Committed, Actual,
-Paid, Available and Forecast Final Cost. By cost code for one project, or one line per project."""
+Paid, Available and Forecast Final Cost. By cost code for one project, or one line per project, each worked out
+afresh from the transactions when the report runs, with a total."""
 
 import frappe
 from frappe import _
+
+from frappe.utils import flt
 
 from project_management_muhick.muhick_projects import budget_engine
 
@@ -67,7 +70,14 @@ def by_cost_code(project):
 				forecast_variance=-unbudgeted,
 			)
 		)
-	return columns, rows
+	return columns, rows + _total(rows, [f for f, _label in MONEY])
+
+
+def _total(rows, fields) -> list:
+	if not rows:
+		return []
+	total = {field: sum(flt(row.get(field)) for row in rows) for field in fields}
+	return [{**total, "cost_code_name": _("Total"), "project_name": _("Total"), "bold": 1}]
 
 
 def by_project(filters):
@@ -81,6 +91,9 @@ def by_project(filters):
 	conditions = {"docstatus": 1}
 	if filters.company:
 		conditions["company"] = filters.company
+	# the stored position is refreshed by each transaction and every night; worked out afresh here so it is never behind
+	for project in frappe.get_all("Project Budget", filters=conditions, pluck="project"):
+		budget_engine.update_budget(project)
 	rows = frappe.get_all(
 		"Project Budget",
 		filters=conditions,
@@ -93,4 +106,4 @@ def by_project(filters):
 		],
 		order_by="project asc",
 	)
-	return columns, rows
+	return columns, rows + _total(rows, ["contract_value", *[f for f, _label in MONEY], "forecast_margin"])
