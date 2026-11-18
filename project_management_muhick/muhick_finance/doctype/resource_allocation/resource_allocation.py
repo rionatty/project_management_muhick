@@ -15,7 +15,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, fmt_money, nowdate
 
-from project_management_muhick.muhick_finance import funds
+from project_management_muhick.muhick_finance import funds, milestone_funds
 from project_management_muhick.muhick_projects.utils import draft_status, leaving_draft
 from project_management_muhick.utils.common import FINANCE_ROLES, notify, notify_roles, project_manager_of, require_roles
 
@@ -122,11 +122,18 @@ class ResourceAllocation(Document):
 		"""It must be money the project has in that bank. A draft can be saved, but it goes for approval, and is approved, only
 		if the money is there."""
 		held = funds.held(self.from_project, self.from_bank_account, self.company)
-		if flt(self.amount) <= held + TOLERANCE:
+		message = None
+		if flt(self.amount) > held + TOLERANCE:
+			message = _("{0} holds only {1} in {2}.").format(
+				_project_name(self.from_project), fmt_money(held, currency=self.currency), self.from_bank_account
+			)
+		elif milestone_funds.control() != milestone_funds.OFF:
+			# money set aside for the lending project's milestones is not lent
+			free = milestone_funds.position(self.from_project, self.company).unallocated
+			if flt(self.base_amount) > free + milestone_funds.TOLERANCE:
+				message = _("{0} has only {1} not set aside for its milestones.").format(_project_name(self.from_project), fmt_money(max(free, 0)))
+		if not message:
 			return
-		message = _("{0} holds only {1} in {2}.").format(
-			_project_name(self.from_project), fmt_money(held, currency=self.currency), self.from_bank_account
-		)
 		if leaving_draft(self):
 			frappe.throw(message, title=_("Not Enough Funds"))
 		frappe.msgprint(message, indicator="orange", alert=True)

@@ -571,6 +571,8 @@ def get_workflows():
 		"Reimbursement Claim": _reimbursement_claim(),
 		# prepared by the Finance Manager or the department that needs the money, approved by the General Manager
 		"Resource Allocation": _chain([FO, FM, PM, COO], [(P_GM, GM)], post_approval_editors=[FO, FM]),
+		# funds set aside for a project's milestones, as a resource allocation is approved
+		"Milestone Allocation": _chain([FO, FM, PM, COO], [(P_GM, GM)]),
 		"Payment Request": _payment_request(),
 		# sales: funds for a bid
 		"Sales Requisition": _chain([SE], [(P_HOS, HOS), (P_GM, GM)], post_approval_editors=[FM, FO, SE]),

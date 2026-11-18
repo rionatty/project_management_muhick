@@ -93,6 +93,7 @@
   "supplier_onboarding_checklist",
   "payments_section",
   "payment_plan_control",
+  "milestone_funds_control",
   "column_break_11",
   "payables_alert_days",
   "reminders_tab",
@@ -608,6 +609,13 @@
    "options": "Off\nWarn\nBlock"
   },
   {
+   "default": "Block",
+   "fieldname": "milestone_funds_control",
+   "fieldtype": "Select",
+   "label": "Commitment Beyond a Milestone's Allocated Funds",
+   "options": "Off\nWarn\nBlock"
+  },
+  {
    "fieldname": "column_break_11",
    "fieldtype": "Column Break"
   },
@@ -693,7 +701,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-05 15:00:00.000000",
+ "modified": "2026-11-18 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Muhick Settings",

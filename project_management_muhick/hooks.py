@@ -42,6 +42,7 @@ doctype_js = {
 	"Project Activity Plan": "public/js/activity_schedule.js",
 	"Material Request": "public/js/material_request.js",
 	"Purchase Invoice": "public/js/purchase_invoice.js",
+	"Payment Entry": "public/js/payment_entry.js",
 	"Purchase Order": "public/js/purchase_order.js",
 	"Purchase Receipt": "public/js/purchase_receipt.js",
 	"Request for Quotation": "public/js/request_for_quotation.js",
@@ -80,6 +81,8 @@ override_doctype_dashboards = {
 # ---------------
 
 _track = "project_management_muhick.utils.approval.track"
+# nothing is committed to a milestone beyond the funds allocated to it
+_funds_check = "project_management_muhick.muhick_finance.milestone_funds.check"
 _approval_events = {"on_update": _track, "on_submit": _track, "on_cancel": _track}
 # keeps the requested / purchased / consumed quantities on the project's BOQ lines current
 _boq = "project_management_muhick.muhick_projects.doctype.project_boq.project_boq.refresh_from_document"
@@ -121,7 +124,7 @@ doc_events = {
 	"Supplier Quotation": {"validate": "project_management_muhick.overrides.buying.validate_supplier_quotation"},
 	"Supplier Evaluation": _approval_events,
 	"Purchase Order": {
-		"validate": "project_management_muhick.overrides.buying.validate_purchase_order",
+		"validate": ["project_management_muhick.overrides.buying.validate_purchase_order", _funds_check],
 		"before_submit": "project_management_muhick.overrides.buying.before_submit_purchase_order",
 		"on_update": _track,
 		"on_submit": ["project_management_muhick.overrides.buying.on_submit_purchase_order", _track, _boq],
@@ -199,18 +202,19 @@ doc_events = {
 	"Project Budget": _approval_events,
 	"Project Budget Revision": _approval_events,
 	"Project Activity Plan": _approval_events,
-	"Project Requisition": _approval_events,
+	"Project Requisition": {**_approval_events, "validate": _funds_check},
 	"Labour Schedule": _approval_events,
-	"Casual Sheet": _approval_events,
+	"Casual Sheet": {**_approval_events, "validate": _funds_check},
 	"Subcontract RFQ": _approval_events,
-	"Subcontract Agreement": _approval_events,
+	"Subcontract Agreement": {**_approval_events, "validate": _funds_check},
 	"Subcontract Advance": _approval_events,
 	"Project Variation Order": _approval_events,
 	"Project Handover": _approval_events,
 	"Procurement Requisition": _approval_events,
 	"Payment Plan": _approval_events,
-	"Reimbursement Claim": _approval_events,
+	"Reimbursement Claim": {**_approval_events, "validate": _funds_check},
 	"Resource Allocation": _approval_events,
+	"Milestone Allocation": _approval_events,
 	"Sales Requisition": _approval_events,
 	"Bid Security Request": _approval_events,
 	"Bid Outcome": _approval_events,

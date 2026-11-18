@@ -345,7 +345,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Bank and Funds",
-   "link_count": 3,
+   "link_count": 4,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -378,6 +378,17 @@
    "label": "Resource Allocation",
    "link_count": 0,
    "link_to": "Resource Allocation",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Milestone Allocation",
+   "link_count": 0,
+   "link_to": "Milestone Allocation",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -951,7 +962,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Procurement and Finance Reports",
-   "link_count": 12,
+   "link_count": 13,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -1083,6 +1094,17 @@
    "label": "Payables Sheet",
    "link_count": 0,
    "link_to": "Payables Sheet",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Milestone Funds",
+   "link_count": 0,
+   "link_to": "Milestone Funds",
    "link_type": "Report",
    "onboard": 0,
    "type": "Link"
@@ -1332,7 +1354,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-11-17 15:00:00.000000",
+ "modified": "2026-11-18 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Muhick Projects",

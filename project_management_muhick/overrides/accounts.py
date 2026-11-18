@@ -8,7 +8,7 @@ from frappe import _
 from frappe.utils import flt, fmt_money
 
 from project_management_muhick.muhick_controls import matching, sod
-from project_management_muhick.muhick_finance import cash_requisition, funds
+from project_management_muhick.muhick_finance import cash_requisition, funds, milestone_funds
 from project_management_muhick.muhick_projects import budget_engine
 from project_management_muhick.muhick_finance.doctype.payment_plan import payment_plan
 from project_management_muhick.muhick_finance.doctype.reimbursement_claim import reimbursement_claim
@@ -106,6 +106,7 @@ def after_payment(doc, method=None):
 			_sync_claim_payment(ref.reference_name)
 	if doc.docstatus == 1:
 		funds.tell_finance_of_receipt(doc)
+		milestone_funds.tell_finance_to_allocate(doc)
 		_tell_requesters(doc)
 
 

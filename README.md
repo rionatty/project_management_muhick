@@ -374,7 +374,7 @@ and certificates, retention, payments and the controls around them.
 
 **Reports, dashboard and printing**
 
-- Thirty-three reports: budget cash plan, project accountability, project cost, portfolio, material consumption, phase
+- Thirty-four reports: milestone funds, budget cash plan, project accountability, project cost, portfolio, material consumption, phase
   plan, proposed against certified valuations, procurement plan, local and import procurement plans, subcontractor plan,
   retention, equipment history, subcontractor performance, pending approvals, three-way match exceptions, role
   permission matrix, procurement status, price trends, freight forwarder performance, bid register, bid margin
@@ -395,6 +395,18 @@ and certificates, retention, payments and the controls around them.
   money only changes hands between the projects and nothing posts; to another bank, approval raises a draft internal
   transfer for Finance to complete, and the allocation reads Awaiting Transfer until they do. A refund works the same
   way back. Allocations made before this count in the projects' totals only, as their bank is not known.
+- Funds are allocated per milestone. A Milestone Allocation, prepared by Finance or the department and approved by the
+  General Manager, sets the money a project holds aside for its milestones (or for none in particular); from an incoming
+  payment, Create > Allocate to Milestones drafts one for the money received, and Finance is asked to when it arrives.
+  Get Milestones suggests what to give each: first what milestones have committed beyond their allocation, then each in
+  schedule order up to its budget. Only money the project holds and has not set aside can be allocated, and a line can
+  take back what a milestone has not committed, to give to another. Nothing is then committed to a milestone beyond what
+  it has allocated and not committed yet: an order is refused even as a draft, and a cash requisition, a casual sheet, a
+  subcontract or an expense claim when it goes for approval (Muhick Settings: Off, Warn or Block). Committed counts the
+  money that will go out, taxes included; an order's lines go to the milestones of their requests, and what has no
+  milestone draws on the allocation tied to none. A Resource Allocation lends only what the lending project has not set
+  aside. Milestone Funds reports each project's cash, what is set aside and not yet allocated, and per milestone the
+  budget, allocated, committed, free to commit, paid and set aside.
 - A project's Connections tab lists every document of the project in the order the work goes, from the bid to
   completion, and its Lifecycle section links the bid, quotation, handover, BOQ, budget and activity plan.
 - Every table in the desk with more columns than the page has room for scrolls sideways, with a bar always in sight
