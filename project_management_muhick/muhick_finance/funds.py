@@ -13,7 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
 
-from project_management_muhick.utils.common import FINANCE_ROLES, notify_roles
+from project_management_muhick.utils.common import FINANCE_ROLES, get_settings, notify_roles
 
 OPEN = ("Awaiting Transfer", "Outstanding", "Partly Refunded")
 BANK_AND_CASH = ("Bank", "Cash")
@@ -29,10 +29,18 @@ def bank_accounts(company=None) -> list:
 	return frappe.get_all("Account", filters=filters, pluck="name")
 
 
-def movements(company=None, upto=None) -> list:
-	"""Every posting on the bank and cash accounts up to a date, oldest first, with its project. A bank line with no project
-	takes the project of the rest of its entry, where that is one project."""
+def allocation_accounts(company=None) -> list:
+	"""The bank and cash accounts whose money is allocated to projects, as one pool: those named in Muhick Settings, else
+	all of them."""
 	accounts = bank_accounts(company)
+	named = {row.account for row in get_settings().get("allocation_accounts") or []}
+	return [account for account in accounts if account in named] if named else accounts
+
+
+def movements(company=None, upto=None, accounts=None) -> list:
+	"""Every posting on the bank and cash accounts (or those given) up to a date, oldest first, with its project. A bank
+	line with no project takes the project of the rest of its entry, where that is one project."""
+	accounts = bank_accounts(company) if accounts is None else accounts
 	if not accounts:
 		return []
 	rows = frappe.db.sql(
@@ -113,15 +121,16 @@ def _change_hands(out, giver, taker, account, amount, base):
 	out[taker].by_account[account] += flt(base)
 
 
-def positions(company=None, upto=None) -> dict:
+def positions(company=None, upto=None, pooled=False) -> dict:
 	"""{project, or NOT_ON_A_PROJECT: received, paid_out, own_funds, allocated_out, allocated_in, available, by_account, held}:
-	by_account in the company's currency, held in each account's own."""
+	by_account in the company's currency, held in each account's own. Pooled, only the accounts resource allocation draws
+	on count."""
 	out = defaultdict(
 		lambda: frappe._dict(
 			received=0.0, paid_out=0.0, own_funds=0.0, allocated_out=0.0, allocated_in=0.0, by_account=defaultdict(float), held=defaultdict(float)
 		)
 	)
-	for row in movements(company, upto):
+	for row in movements(company, upto, allocation_accounts(company) if pooled else None):
 		position = out[row.project or NOT_ON_A_PROJECT]
 		net = flt(row.debit) - flt(row.credit)
 		position.own_funds += net
@@ -142,7 +151,8 @@ def positions(company=None, upto=None) -> dict:
 
 
 def available(project, company=None) -> float:
-	return flt(positions(company)[project].available)
+	"""What the project holds in the accounts resource allocation draws on, all of them together."""
+	return flt(positions(company, pooled=True)[project].available)
 
 
 def held(project, account, company=None) -> float:

@@ -19,16 +19,28 @@
   "review_date",
   "disabled",
   "section_break_1",
-  "remarks"
+  "remarks",
+  "fees_tab",
+  "fees_section",
+  "arrangement_fee_percent",
+  "arrangement_fee",
+  "renewal_fee_percent",
+  "renewal_fee",
+  "fees_column",
+  "instrument_fee_percent",
+  "instrument_fee_on_limit",
+  "instrument_fee_in_use"
  ],
  "fields": [
   {
    "fieldname": "facility_name",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Facility",
-   "reqd": 1,
-   "unique": 1
+   "label": "Facility Name",
+   "reqd": 0,
+   "unique": 1,
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "bank",
@@ -108,12 +120,65 @@
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Terms and Remarks"
+  },
+  {
+   "fieldname": "fees_tab",
+   "fieldtype": "Tab Break",
+   "label": "Fees"
+  },
+  {
+   "fieldname": "fees_section",
+   "fieldtype": "Section Break",
+   "label": "Fees on the Facility"
+  },
+  {
+   "fieldname": "arrangement_fee_percent",
+   "fieldtype": "Percent",
+   "label": "Arrangement Fee %"
+  },
+  {
+   "fieldname": "arrangement_fee",
+   "fieldtype": "Currency",
+   "label": "Arrangement Fee",
+   "read_only": 1
+  },
+  {
+   "fieldname": "renewal_fee_percent",
+   "fieldtype": "Percent",
+   "label": "Renewal Fee % per Year"
+  },
+  {
+   "fieldname": "renewal_fee",
+   "fieldtype": "Currency",
+   "label": "Renewal Fee per Year",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fees_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "instrument_fee_percent",
+   "fieldtype": "Percent",
+   "label": "Commission on Instruments % per Quarter"
+  },
+  {
+   "fieldname": "instrument_fee_on_limit",
+   "fieldtype": "Currency",
+   "label": "Commission per Quarter on the Full Limit",
+   "read_only": 1
+  },
+  {
+   "fieldname": "instrument_fee_in_use",
+   "fieldtype": "Currency",
+   "label": "Commission per Quarter on What Is in Use",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-01 10:00:00.000000",
+ "modified": "2026-11-30 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Finance",
  "name": "Bank Facility",
@@ -206,5 +271,6 @@
  "sort_field": "creation",
  "sort_order": "DESC",
  "states": [],
- "track_changes": 1
+ "track_changes": 1,
+ "title_field": "facility_name"
 }

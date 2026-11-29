@@ -374,7 +374,7 @@ def _purchase_order():
 def _payment_request():
 	"""A request to pay a supplier: the officer asks, the Procurement Manager approves, then Finance plans it. A request
 	for a client to pay has nobody to approve it, and one on an administration order goes straight to Finance."""
-	makers = [PRO, PRM, FO, FM]
+	makers = [PRO, PRM, FO, FM, PM, COO, HOS]
 	finance = [FO, FM]
 	outward = 'doc.payment_request_type == "Outward"'
 	states = (

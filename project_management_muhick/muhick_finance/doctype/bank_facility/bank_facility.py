@@ -14,11 +14,30 @@ RUNNING = ("Requested", "Active", "Cancellation Requested")
 
 
 class BankFacility(Document):
+	def before_insert(self):
+		"""A facility is known by its bank and its type."""
+		if not self.facility_name:
+			base = " - ".join(filter(None, (self.bank, self.facility_type)))
+			name, count = base, 1
+			while frappe.db.exists("Bank Facility", name):
+				count += 1
+				name = f"{base} {count}"
+			self.facility_name = name
+
 	def validate(self):
 		if flt(self.limit_amount) <= 0:
 			frappe.throw(_("Enter the facility limit."))
 		self.utilised = get_utilised(self.name) if not self.is_new() else 0
 		self.available = flt(self.limit_amount) - flt(self.utilised)
+		self.set_fees()
+
+	def set_fees(self):
+		"""What the facility costs, from its limit and the bank's rates."""
+		limit = flt(self.limit_amount)
+		self.arrangement_fee = limit * flt(self.arrangement_fee_percent) / 100
+		self.renewal_fee = limit * flt(self.renewal_fee_percent) / 100
+		self.instrument_fee_on_limit = limit * flt(self.instrument_fee_percent) / 100
+		self.instrument_fee_in_use = flt(self.utilised) * flt(self.instrument_fee_percent) / 100
 
 
 def get_utilised(facility, exclude=None) -> float:

@@ -202,8 +202,9 @@ for name, d in OURS.items():
 		warn(f"{name}: grid columns total {tot}")
 
 # every child table we define is used
-used_tables = {f["options"] for d in OURS.values() for f in d["fields"] if f["fieldtype"] == "Table"}
-used_tables |= {cf["options"] for fl in CUSTOM.values() for cf in fl if cf.get("fieldtype") == "Table"}
+TABLE_TYPES = ("Table", "Table MultiSelect")
+used_tables = {f["options"] for d in OURS.values() for f in d["fields"] if f["fieldtype"] in TABLE_TYPES}
+used_tables |= {cf["options"] for fl in CUSTOM.values() for cf in fl if cf.get("fieldtype") in TABLE_TYPES}
 for name, d in OURS.items():
 	if d.get("istable") and name not in used_tables:
 		err(f"{name}: child table is not used by any doctype")

@@ -49,7 +49,11 @@ STANDARD_DOCTYPE_PERMISSIONS = {
 	"Supplier": {SE: READ},
 	# Project Managers are added to this by Muhick Settings when they are allowed to see supplier prices
 	"Purchase Order": {PRO: RAISE, PRM: RAISE, FM: APPROVE, GM: APPROVE, COO: READ, FO: READ, ADMIN_MANAGER: SUBMIT},
-	"Payment Request": {PRO: RAISE, PRM: (*SUBMIT, "cancel"), FM: (*SUBMIT, "cancel"), FO: SUBMIT, GM: READ, ADMIN_MANAGER: SUBMIT},
+	# the departments raise them from their orders and invoices too
+	"Payment Request": {
+		PRO: RAISE, PRM: (*SUBMIT, "cancel"), FM: (*SUBMIT, "cancel"), FO: SUBMIT, GM: READ, ADMIN_MANAGER: SUBMIT,
+		PM: RAISE, COO: RAISE, HEAD_OF_SALES: RAISE,
+	},
 	# the Finance Officer raises journal entries and posts those approved elsewhere; the Finance Manager approves the rest
 	"Journal Entry": {FO: SUBMIT, FM: (*SUBMIT, "cancel")},
 	# what the Administration Manager picks on those forms, as a purchase role would

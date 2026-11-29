@@ -441,6 +441,46 @@ def before_submit_purchase_invoice(doc, method=None):
 		)
 
 
+# the series supplier invoices are numbered in, until Muhick Settings names others
+LOCAL_SERIES, INTERNATIONAL_SERIES = "ACC-PINV-LOC-.YYYY.-", "ACC-PINV-INT-.YYYY.-"
+
+
+def is_international_supplier(supplier) -> bool:
+	"""A supplier in a group under the international suppliers."""
+	group, seen = frappe.db.get_value("Supplier", supplier, "supplier_group"), set()
+	while group and group not in seen:
+		if "international" in group.lower():
+			return True
+		seen.add(group)
+		group = frappe.db.get_value("Supplier Group", group, "parent_supplier_group")
+	return False
+
+
+def invoice_series() -> tuple[str, str]:
+	from project_management_muhick.utils.common import setting
+
+	return setting("local_invoice_series", LOCAL_SERIES), setting("international_invoice_series", INTERNATIONAL_SERIES)
+
+
+def before_insert_purchase_invoice(doc, method=None):
+	"""A supplier invoice is numbered in the series of its supplier's group, local or international. A return keeps its
+	own, and so does the charge invoice of a landed cost voucher."""
+	if doc.get("is_return") or doc.get("custom_landed_cost_voucher_reference") or not doc.supplier:
+		return
+	local, international = invoice_series()
+	doc.naming_series = international if is_international_supplier(doc.supplier) else local
+
+
+def ensure_invoice_series():
+	"""The two series in the invoice's list, so they can be picked there too."""
+	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+	current = (frappe.get_meta("Purchase Invoice").get_field("naming_series").options or "").split("\n")
+	missing = [series for series in invoice_series() if series and series not in current]
+	if missing:
+		make_property_setter("Purchase Invoice", "naming_series", "options", "\n".join([*current, *missing]), "Text", validate_fields_for_doctype=False)
+
+
 def before_update_after_submit_purchase_invoice(doc, method=None):
 	"""The supplier's invoice number and date, often known only when the supplier is paid, may be recorded on an invoice
 	already booked, checked as on a new one."""

@@ -13,6 +13,8 @@ payment is then linked to the line and the requisition, and carried to the order
 A plan's amounts are in the company's currency, so they add up and can be set against each other. An account in
 that currency can pay anything; one in another currency pays only what is owed in that currency."""
 
+from collections import defaultdict
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -247,6 +249,8 @@ class PaymentPlan(Document):
 			outstanding = 0 if source.status == "Paid" else source.total_amount
 			details = (source.claimant_name, source.project, outstanding, source.posting_date)
 		line.party, line.project, outstanding, line.due_date = details
+		if not line.cost_center and source and source.get("cost_center"):
+			line.cost_center = source.cost_center
 		line.currency, line.exchange_rate = self.owed_in(line)
 		if line.line_status != "Paid":
 			line.outstanding_amount = flt(outstanding)
@@ -511,6 +515,8 @@ class PaymentPlan(Document):
 			frappe.db.set_value("Payment Plan Line", row.name, {"line_status": "Not Executed", "hold_reason": reason}, update_modified=False)
 			return None
 		row.approved_amount = min(flt(row.approved_amount), flt(row.outstanding_amount))
+		if not row.project and not row.cost_center:
+			frappe.throw(_("Payment Lines row {0}: allocate {1} to a project or a cost centre before it is paid.").format(row.idx, row.reference_name))
 		if not row.paid_from:
 			frappe.throw(_("Payment Lines row {0}: choose the bank account to pay {1} from.").format(row.idx, row.reference_name))
 		self.check_account_currency(row, row.paid_from)
@@ -522,9 +528,11 @@ class PaymentPlan(Document):
 		rate = flt(row.exchange_rate) or self.owed_in(row)[1]
 		doctype, name = row.reference_doctype, row.reference_name
 		if doctype == "Procurement Requisition":
-			# against the order once it is approved; until then on account. The invoice takes up either as an advance
+			# against the approved order, which the invoice takes it up from as an advance; nothing is paid before the order
 			order = frappe.db.get_value("Purchase Order", {"muhick_procurement_requisition": name, "supplier": row.supplier, "docstatus": 1}, "name")
-			entry = _payment_against("Purchase Order", order, self.company, row, rate) if order else _payment_on_account(self.company, row, rate)
+			if not order:
+				frappe.throw(_("{0} has no approved purchase order for {1} yet: raise the order before paying.").format(name, row.party))
+			entry = _payment_against("Purchase Order", order, self.company, row, rate)
 			entry.muhick_procurement_requisition = name
 		elif doctype == "Subcontract Advance":
 			# on the subcontractor's account until its Service Receipt Notes recover it
@@ -533,9 +541,14 @@ class PaymentPlan(Document):
 		else:
 			if doctype == "Payment Request":
 				doctype, name = frappe.db.get_value("Payment Request", name, ["reference_doctype", "reference_name"])
+				if doctype not in ("Purchase Order", "Purchase Invoice"):
+					frappe.throw(_("{0} names no purchase order or invoice: a supplier is paid against one.").format(row.reference_name))
 			entry = _payment_against(doctype, name, self.company, row, rate)
 		entry.muhick_payment_plan = self.name
 		entry.muhick_payment_plan_line = row.name
+		entry.project = row.project or entry.get("project")
+		if row.cost_center:
+			entry.cost_center = row.cost_center
 		if row.mode_of_payment:
 			entry.mode_of_payment = row.mode_of_payment
 		# ERPNext will not save a bank payment without these; the bank's own reference replaces this when it has paid
@@ -582,7 +595,7 @@ def _journal_entry(plan, row):
 	bank's reference is entered before it is submitted, and submitting it marks the document paid."""
 	doc = frappe.get_doc(row.reference_doctype, row.reference_name)
 	amount = flt(row.approved_amount)
-	cost_center = frappe.get_cached_value("Company", plan.company, "cost_center")
+	cost_center = row.get("cost_center") or frappe.get_cached_value("Company", plan.company, "cost_center")
 	entry = frappe.new_doc("Journal Entry")
 	entry.update(
 		{
@@ -636,6 +649,42 @@ def _payment_against(doctype, name, company, row, rate):
 		entry.target_exchange_rate = 1 if party_currency == home else rate
 		entry.set_amounts()
 	return entry
+
+
+@frappe.whitelist()
+def project_summary(plan: str) -> list:
+	"""Each project the plan pays for: what it holds in the accounts resource allocation draws on, what of that is
+	allocated to its milestones and what is not yet, what this plan pays for it and what that leaves, and what it has
+	spent so far. What the plan pays for no project is told apart."""
+	from project_management_muhick.muhick_finance import funds, milestone_funds
+
+	doc = frappe.get_doc("Payment Plan", plan)
+	doc.check_permission("read")
+	on_plan = defaultdict(float)
+	for row in doc.lines:
+		if row.line_status not in ("Held", "Not Executed"):
+			on_plan[row.project or ""] += flt(row.approved_amount) if doc.docstatus else flt(row.proposed_amount)
+	positions = funds.positions(doc.company, pooled=True)
+	out = []
+	for project in sorted(on_plan, key=lambda name: (not name, name)):
+		if not project:
+			out.append({"project": "", "label": _("Not on a project"), "on_plan": on_plan[project]})
+			continue
+		held = flt(positions[project].available)
+		milestones = milestone_funds.position(project, doc.company, cash=held)
+		out.append(
+			{
+				"project": project,
+				"label": frappe.db.get_value("Project", project, "project_name") or project,
+				"held": held,
+				"allocated": sum(row.allocated for row in milestones.milestones.values()),
+				"unallocated": milestones.unallocated,
+				"on_plan": on_plan[project],
+				"left": held - on_plan[project],
+				"spent": flt(positions[project].paid_out),
+			}
+		)
+	return out
 
 
 def _payment_on_account(company, row, rate):

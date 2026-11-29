@@ -96,6 +96,9 @@
   "milestone_funds_control",
   "column_break_11",
   "payables_alert_days",
+  "allocation_accounts",
+  "local_invoice_series",
+  "international_invoice_series",
   "reminders_tab",
   "site_reports_section",
   "send_report_reminders",
@@ -626,6 +629,24 @@
    "label": "Alert Finance of Invoices Falling Due Within (Days)"
   },
   {
+   "fieldname": "allocation_accounts",
+   "fieldtype": "Table MultiSelect",
+   "label": "Bank and Cash Accounts for Resource Allocation",
+   "options": "Resource Allocation Account"
+  },
+  {
+   "default": "ACC-PINV-LOC-.YYYY.-",
+   "fieldname": "local_invoice_series",
+   "fieldtype": "Data",
+   "label": "Supplier Invoice Series, Local Suppliers"
+  },
+  {
+   "default": "ACC-PINV-INT-.YYYY.-",
+   "fieldname": "international_invoice_series",
+   "fieldtype": "Data",
+   "label": "Supplier Invoice Series, International Suppliers"
+  },
+  {
    "fieldname": "reminders_tab",
    "fieldtype": "Tab Break",
    "label": "Reminders"
@@ -701,7 +722,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-18 09:00:00.000000",
+ "modified": "2026-11-30 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Muhick Settings",

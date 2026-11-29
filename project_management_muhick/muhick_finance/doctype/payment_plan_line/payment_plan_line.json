@@ -10,6 +10,7 @@
   "supplier",
   "party",
   "project",
+  "cost_center",
   "description",
   "due_date",
   "column_break_1",
@@ -23,6 +24,7 @@
   "column_break_2",
   "line_status",
   "hold_reason",
+  "comments",
   "payment_entry",
   "journal_entry",
   "paid_amount",
@@ -69,6 +71,13 @@
    "label": "Project",
    "options": "Project",
    "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "label": "Cost Centre",
+   "options": "Cost Center"
   },
   {
    "fieldname": "description",
@@ -130,7 +139,7 @@
   },
   {
    "allow_on_submit": 1,
-   "columns": 2,
+   "columns": 1,
    "fieldname": "paid_from",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -156,6 +165,14 @@
    "fieldname": "hold_reason",
    "fieldtype": "Data",
    "label": "Reason Held / Not Executed"
+  },
+  {
+   "allow_on_submit": 1,
+   "columns": 1,
+   "fieldname": "comments",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Comments"
   },
   {
    "allow_on_submit": 1,
@@ -204,7 +221,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-11-03 23:00:00.000000",
+ "modified": "2026-11-30 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Finance",
  "name": "Payment Plan Line",

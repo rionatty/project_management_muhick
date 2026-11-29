@@ -137,7 +137,7 @@ def open_projects(company) -> list:
 
 def funds_not_allocated(company) -> float:
 	"""Money the open projects hold and have not allocated to their milestones yet."""
-	cash = funds.positions(company)
+	cash = funds.positions(company, pooled=True)
 	return sum(
 		max(milestone_funds.position(project, company, cash=cash[project].available).unallocated, 0.0) for project in open_projects(company)
 	)

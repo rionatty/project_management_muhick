@@ -22,6 +22,9 @@ def execute(filters=None):
 		{"fieldname": "money_in", "label": _("Money In"), "fieldtype": "Currency", "width": 140},
 		{"fieldname": "money_out", "label": _("Money Out"), "fieldtype": "Currency", "width": 140},
 		{"fieldname": "balance", "label": _("Funds Available"), "fieldtype": "Currency", "width": 150},
+		{"fieldname": "expected_date", "label": _("Expected Payment Date"), "fieldtype": "Date", "width": 130},
+		{"fieldname": "expected_in", "label": _("Expected In"), "fieldtype": "Currency", "width": 140},
+		{"fieldname": "expected_out", "label": _("Expected Out"), "fieldtype": "Currency", "width": 140},
 	]
 	if not filters.project:
 		return columns, []
@@ -35,7 +38,48 @@ def execute(filters=None):
 			opening = {"date": start, "details": _("Opening balance"), "balance": balance, "bold": 1}
 			continue
 		rows.append({**entry, "balance": balance})
-	return columns, ([opening] if opening else []) + rows
+	expected = _expected(filters.project)
+	if expected:
+		expected = [{"details": _("Expected payments"), "bold": 1}, *expected]
+	return columns, ([opening] if opening else []) + rows + expected
+
+
+def _expected(project) -> list:
+	"""What is still to come in or go out, by when: the client's invoices still owed, and allocations still to refund."""
+	rows = [
+		{
+			"expected_date": invoice.due_date,
+			"document_type": "Sales Invoice",
+			"document": invoice.name,
+			"details": _("Owed by the client"),
+			"expected_in": flt(invoice.outstanding_amount) * (flt(invoice.conversion_rate) or 1)
+			if invoice.party_account_currency != frappe.get_cached_value("Company", invoice.company, "default_currency")
+			else flt(invoice.outstanding_amount),
+		}
+		for invoice in frappe.get_all(
+			"Sales Invoice",
+			filters={"project": project, "docstatus": 1, "outstanding_amount": (">", 0)},
+			fields=["name", "due_date", "outstanding_amount", "party_account_currency", "conversion_rate", "company"],
+		)
+	]
+	company = frappe.db.get_value("Project", project, "company")
+	for allocation in funds.allocations(company):
+		if allocation.base_outstanding <= 0.005 or project not in (allocation.from_project, allocation.to_project):
+			continue
+		lent = allocation.from_project == project
+		rows.append(
+			{
+				"expected_date": allocation.expected_refund_date,
+				"document_type": "Resource Allocation",
+				"document": allocation.name,
+				"details": (_("To be refunded by {0}") if lent else _("To be refunded to {0}")).format(
+					allocation.to_project if lent else allocation.from_project
+				),
+				"expected_in": allocation.base_outstanding if lent else None,
+				"expected_out": None if lent else allocation.base_outstanding,
+			}
+		)
+	return sorted(rows, key=lambda row: getdate(row["expected_date"]) if row.get("expected_date") else getdate("2099-12-31"))
 
 
 def _entries(project, upto) -> list:
@@ -68,6 +112,7 @@ def _entries(project, upto) -> list:
 				"details": ": ".join(filter(None, (movement.format(other), allocation.purpose))),
 				"money_in": 0.0 if lent else flt(allocation.base_amount),
 				"money_out": flt(allocation.base_amount) if lent else 0.0,
+				"expected_date": allocation.expected_refund_date if allocation.base_outstanding > 0.005 else None,
 			}
 		)
 		for refund in allocation.refunds:

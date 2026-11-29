@@ -44,10 +44,31 @@ def validate_payment_entry(doc, method=None):
 				title=_("Payment Blocked"),
 			)
 	sod.check_payment_entry(doc)
+	_default_remarks(doc)
+	_check_order_behind(doc)
 	_check_supplier_invoices(doc)
 	_check_payment_plan(doc)
 	_attach_project(doc)
 	resource_allocation.check_transfer(doc)
+
+
+def _default_remarks(doc):
+	"""The remarks are the user's to write about the payment; left empty, they say what was paid, as they always did."""
+	if doc.get("custom_remarks") and not (doc.get("remarks") or "").strip():
+		doc.custom_remarks = 0
+		doc.set_remarks()
+
+
+def _check_order_behind(doc):
+	"""A supplier is paid against an order or an invoice: no money goes to a supplier before the purchase order is raised.
+	A subcontractor's approved advance is the one payment on account, as a subcontract has no order."""
+	if doc.docstatus != 1 or doc.payment_type != "Pay" or doc.party_type != "Supplier" or doc.get("muhick_subcontract_advance"):
+		return
+	if not any(r.reference_doctype in ("Purchase Order", "Purchase Invoice") for r in doc.get("references") or []):
+		frappe.throw(
+			_("Raise the purchase order before paying {0}: a supplier is paid against an order or an invoice.").format(doc.party_name or doc.party),
+			title=_("No Purchase Order"),
+		)
 
 
 def _check_supplier_invoices(doc):
@@ -235,7 +256,10 @@ def _check_payment_plan(doc):
 
 # ------------------------------------------------------------------ Payment Request
 def validate_payment_request(doc, method=None):
-	"""A request on an administration purchase goes straight to Finance."""
+	"""A request on an administration purchase goes straight to Finance. A supplier is paid against an order or an
+	invoice, so a request to pay one is raised from it."""
+	if doc.payment_request_type == "Outward" and doc.party_type == "Supplier" and doc.reference_doctype not in ("Purchase Order", "Purchase Invoice"):
+		frappe.throw(_("Raise the payment request from the supplier's purchase order or invoice: Create > Payment Request."))
 	if doc.reference_doctype == "Purchase Order":
 		doc.muhick_administration = administration_order([{"purchase_order": doc.reference_name}])
 	elif doc.reference_doctype == "Purchase Invoice":

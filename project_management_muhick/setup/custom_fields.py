@@ -686,6 +686,8 @@ PROPERTY_SETTERS = (
 	# suppliers issue their EFRIS invoice when they are about to be paid, often after the invoice is booked
 	("Purchase Invoice", "bill_no", "allow_on_submit", "1", "Check"),
 	("Purchase Invoice", "bill_date", "allow_on_submit", "1", "Check"),
+	# the user writes the payment's remarks; left empty, they say what was paid
+	("Payment Entry", "custom_remarks", "default", "1", "Text"),
 )
 
 

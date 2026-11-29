@@ -154,6 +154,7 @@ doc_events = {
 		"on_trash": "project_management_muhick.muhick_finance.doctype.payment_plan.payment_plan.payment_deleted",
 	},
 	"Purchase Invoice": {
+		"before_insert": "project_management_muhick.overrides.buying.before_insert_purchase_invoice",
 		"before_validate": "project_management_muhick.overrides.buying.before_validate_purchase_invoice",
 		"validate": "project_management_muhick.overrides.buying.validate_purchase_invoice",
 		"before_submit": "project_management_muhick.overrides.buying.before_submit_purchase_invoice",

@@ -16,6 +16,7 @@ from project_management_muhick.muhick_finance.doctype.payment_plan.payment_plan 
 from project_management_muhick.muhick_procurement.doctype.import_shipment.import_shipment import refresh_letter_of_credit
 from project_management_muhick.muhick_projects.utils import validate_dates
 from project_management_muhick.overrides.crm import refresh_bid_status
+from project_management_muhick.utils.common import FINANCE_ROLES, require_roles
 
 CLOSED = ("Cancelled", "Released", "Expired")
 
@@ -29,6 +30,9 @@ class BankInstrument(Document):
 			self.check_facility_limit()
 		if self.status == "Cancellation Requested" and not (self.closing_reason or "").strip():
 			frappe.throw(_("Give the reason for the cancellation."))
+		# the bank's commission on the facility it is drawn on, unless a fee is given
+		if not flt(self.fee_percent_per_quarter) and not flt(self.quarterly_fee) and self.bank_facility:
+			self.fee_percent_per_quarter = flt(frappe.db.get_value("Bank Facility", self.bank_facility, "instrument_fee_percent"))
 		if self.status in ("Cancelled", "Released") and not self.closed_on:
 			self.closed_on = nowdate()
 		if flt(self.fee_percent_per_quarter):
@@ -128,3 +132,18 @@ class BankInstrument(Document):
 		if self.opportunity and frappe.db.get_value("Opportunity", self.opportunity, "muhick_bid_security") == self.name:
 			frappe.db.set_value("Opportunity", self.opportunity, "muhick_bid_security", None)
 		frappe.db.set_value("Bid Security Line", {"bank_instrument": self.name}, "bank_instrument", None, update_modified=False)
+
+
+@frappe.whitelist()
+def close_instrument(name: str, status: str, remarks: str, on_date: str | None = None):
+	"""Finance asks the bank to cancel an instrument, or records that it was cancelled or released, with the remarks."""
+	require_roles(*FINANCE_ROLES)
+	if status not in ("Cancellation Requested", "Cancelled", "Released") or not (remarks or "").strip():
+		frappe.throw(_("Choose what happened to the instrument and give the remarks."))
+	doc = frappe.get_doc("Bank Instrument", name)
+	doc.status = status
+	doc.closing_reason = remarks.strip()
+	if status != "Cancellation Requested":
+		doc.closed_on = on_date or nowdate()
+	doc.save()
+	return doc.status

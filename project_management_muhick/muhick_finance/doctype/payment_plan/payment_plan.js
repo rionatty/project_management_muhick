@@ -47,6 +47,7 @@ frappe.ui.form.on("Payment Plan", {
 
 	refresh(frm) {
 		frm.pay_from_was = frm.doc.pay_from;
+		show_projects(frm);
 		if (frm.doc.docstatus === 0) {
 			const fetch = (label, method) => {
 				frm.add_custom_button(label, () => {
@@ -84,6 +85,42 @@ frappe.ui.form.on("Payment Plan Line", {
 	line_status: show_allocation,
 	lines_remove: show_allocation,
 });
+
+// each project the plan pays for: what it holds, what this plan pays and what that leaves, and what it has spent
+function show_projects(frm) {
+	const wrapper = frm.get_field("project_summary").$wrapper;
+	if (frm.is_new() || !(frm.doc.lines || []).length) {
+		wrapper.empty();
+		return;
+	}
+	const home = erpnext.get_currency(frm.doc.company);
+	const money = (value, warn) => {
+		if (value === undefined || value === null) {
+			return "";
+		}
+		const text = format_currency(value, home);
+		return warn && flt(value) < 0 ? `<span style="color: var(--red-600)">${text}</span>` : text;
+	};
+	frappe
+		.xcall("project_management_muhick.muhick_finance.doctype.payment_plan.payment_plan.project_summary", { plan: frm.doc.name })
+		.then((rows) => {
+			const head = [__("Project"), __("Funds Held"), __("Allocated to Milestones"), __("Not Yet Allocated"), __("On This Plan"), __("Left After This Plan"), __("Spent to Date")];
+			const body = rows
+				.map(
+					(row) => `<tr>
+						<td>${row.project ? `<a href="/desk/project/${encodeURIComponent(row.project)}">${frappe.utils.escape_html(row.label)}</a>` : frappe.utils.escape_html(row.label)}</td>
+						<td class="text-right">${money(row.held, true)}</td>
+						<td class="text-right">${money(row.allocated)}</td>
+						<td class="text-right">${money(row.unallocated, true)}</td>
+						<td class="text-right">${money(row.on_plan)}</td>
+						<td class="text-right">${money(row.left, true)}</td>
+						<td class="text-right">${money(row.spent)}</td>
+					</tr>`
+				)
+				.join("");
+			wrapper.html(`<table class="table table-bordered table-sm"><thead><tr>${head.map((h, i) => `<th class="${i ? "text-right" : ""}">${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`);
+		});
+}
 
 // the current week or month, which the dates can then be changed from
 function set_period(frm) {

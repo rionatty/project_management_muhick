@@ -277,7 +277,7 @@ def position(project, company=None, cash=None, exclude=None) -> frappe._dict:
 	budgeted, allocated, committed, free to commit, paid and set aside; and what it holds that is not set aside yet."""
 	if cash is None:
 		company = company or frappe.db.get_value("Project", project, "company")
-		cash = flt(funds.positions(company)[project].available)
+		cash = flt(funds.positions(company, pooled=True)[project].available)
 	allocated, committed, budget = allocations(project, exclude), commitments(project), budgets(project)
 	order = [phase.name for phase in get_phases(project, ("name",))]
 	others = sorted({*allocated, *committed, *budget} - {*order, NO_MILESTONE})

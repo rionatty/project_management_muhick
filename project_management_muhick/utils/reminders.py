@@ -23,6 +23,7 @@ def send_daily_reminders():
 		overdue_accountability, missing_weekly_reports, phases_due_for_claim, expiring_warranties,
 		phases_starting, payables_falling_due, shipments_needing_attention,
 		bids_needing_attention, bank_instruments_needing_attention, contracts_and_maintenance_due, allocations_past_their_refund,
+		bank_reconciliation_due,
 	)
 	for job in jobs:
 		try:
@@ -48,6 +49,40 @@ def overdue_accountability():
 		overdue += len(rows)
 	if overdue:
 		notify_roles(FINANCE_ROLES, _("{0} requisition(s) have overdue accountability.").format(overdue))
+
+
+def bank_reconciliation_due():
+	"""Mondays: the bank accounts are reconciled every week. Finance hears, account by account, how many payments and
+	receipts up to the weekend still have no clearance date from the bank statement."""
+	today = getdate(nowdate())
+	if today.weekday() != 0:
+		return
+	rows = frappe.db.sql(
+		"""
+		select movement.account, count(*) from (
+			select paid_from as account from `tabPayment Entry`
+			where docstatus = 1 and clearance_date is null and posting_date < %(today)s and payment_type in ('Pay', 'Internal Transfer')
+			union all
+			select paid_to from `tabPayment Entry`
+			where docstatus = 1 and clearance_date is null and posting_date < %(today)s and payment_type in ('Receive', 'Internal Transfer')
+			union all
+			select line.account from `tabJournal Entry Account` line inner join `tabJournal Entry` entry on entry.name = line.parent
+			where entry.docstatus = 1 and entry.clearance_date is null and entry.posting_date < %(today)s
+		) movement
+		inner join `tabAccount` account on account.name = movement.account
+		where account.account_type = 'Bank'
+		group by movement.account
+		order by movement.account
+		""",
+		{"today": today},
+	)
+	if rows:
+		notify_roles(
+			FINANCE_ROLES,
+			_("Weekly bank reconciliation: not yet reconciled up to {0}: {1}.").format(
+				formatdate(add_days(today, -1)), "; ".join(_("{0}, {1} entries").format(account, count) for account, count in rows)
+			),
+		)
 
 
 def missing_weekly_reports():

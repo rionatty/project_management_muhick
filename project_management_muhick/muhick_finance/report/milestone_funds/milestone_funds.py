@@ -18,7 +18,7 @@ def execute(filters=None):
 	conditions = {"company": filters.company, "status": ("not in", ("Cancelled", "Completed"))}
 	if filters.project:
 		conditions = {"name": filters.project}
-	cash = funds.positions(filters.company)
+	cash = funds.positions(filters.company, pooled=True)
 	rows = []
 	for project in frappe.get_all("Project", filters=conditions, fields=["name", "project_name"], order_by="name asc"):
 		position = milestone_funds.position(project.name, filters.company, cash=cash[project.name].available)

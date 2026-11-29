@@ -13,7 +13,7 @@ funds: its securities are recorded as soon as it is approved."""
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, nowdate, today
+from frappe.utils import flt, month_diff, nowdate, today
 
 from project_management_muhick.muhick_finance.doctype.bank_facility.bank_facility import get_utilised
 from project_management_muhick.muhick_finance.doctype.payment_plan.payment_plan import check_expense_accounts, settle_plan_line
@@ -34,12 +34,24 @@ class BidSecurityRequest(Document):
 		if flt(self.amount) <= 0:
 			frappe.throw(_("Enter the bid securities and their amounts."))
 		self.funds_required = sum(flt(r.amount) for r in self.expenses)
+		self.set_fees()
 		self.facility_available = facility_headroom(self.bank_facility, self.name)["available"] if self.bank_facility else 0
 		self.status = draft_status(self)
 		if self.has_value_changed("workflow_state") and self.workflow_state == "Rejected" and not (self.rejection_reason or "").strip():
 			frappe.throw(_("Give the reason for the rejection, and say whether the request can be amended and sent again."))
 		if self.docstatus == 0 and leaving_draft(self):
 			check_expense_accounts(self, self.expenses)
+
+	def set_fees(self):
+		"""Each security's bank fee, at the facility's commission per quarter, for the quarters from its From Date to its To
+		Date (one at least)."""
+		rate = flt(frappe.db.get_value("Bank Facility", self.bank_facility, "instrument_fee_percent")) if self.bank_facility else 0
+		for row in self.securities:
+			validate_dates(row.valid_from, row.valid_until, _("From Date"), _("To Date"))
+			row.fee_per_quarter = flt(row.amount) * rate / 100
+			quarters = -(-month_diff(row.valid_until, row.valid_from) // 3) if row.valid_from and row.valid_until else 1
+			row.total_fees = row.fee_per_quarter * max(quarters, 1)
+		self.total_fees = sum(flt(row.total_fees) for row in self.securities)
 
 	def after_insert(self):
 		# the bid security asked for: the bid's preparation has started
@@ -151,6 +163,8 @@ def make_bank_instrument(source_name: str):
 		frappe.throw(_("Every security on {0} is already recorded as issued.").format(request.name))
 	per_quarter = sum(flt(r.amount) * PER_YEAR.get(r.frequency, 4) / 4 for r in request.expenses if r.recurring)
 	share = flt(line.amount) / flt(request.amount) if flt(request.amount) else 1
+	# the facility's commission where the bank has one, else the request's recurring expenses
+	rate = flt(frappe.db.get_value("Bank Facility", request.bank_facility, "instrument_fee_percent")) if request.bank_facility else 0
 	doc = frappe.new_doc("Bank Instrument")
 	doc.update(
 		{
@@ -162,9 +176,10 @@ def make_bank_instrument(source_name: str):
 			"company": request.company,
 			"beneficiary": request.beneficiary,
 			"amount": line.amount,
-			"issue_date": today(),
+			"issue_date": line.valid_from or today(),
 			"expiry_date": line.valid_until,
-			"quarterly_fee": per_quarter * share,
+			"fee_percent_per_quarter": rate,
+			"quarterly_fee": 0 if rate else per_quarter * share,
 			"fee_expense_account": next((r.expense_account for r in request.expenses if r.recurring and r.expense_account), None),
 		}
 	)
