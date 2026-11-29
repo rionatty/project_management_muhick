@@ -99,9 +99,9 @@ class ResourceAllocation(Document):
 			frappe.throw(_("Select two different projects."))
 		if flt(self.amount) <= 0:
 			frappe.throw(_("Enter the amount."))
-		if not self.from_bank_account:
-			frappe.throw(_("Select the bank account the money is in."))
-		self.to_bank_account = self.to_bank_account or self.from_bank_account
+		# with no bank named it comes out of the pooled funds and nothing moves between banks
+		if self.from_bank_account:
+			self.to_bank_account = self.to_bank_account or self.from_bank_account
 		self.set_amounts()
 		self.outstanding_amount = flt(self.amount)
 		self.base_outstanding_amount = flt(self.base_amount)
@@ -112,8 +112,8 @@ class ResourceAllocation(Document):
 		"""The amount is in the From account's currency; the projects' figures are told in the company's."""
 		home = _home(self.company)
 		self.company_currency = home
-		self.currency = _currency_of(self.from_bank_account)
-		self.to_currency = _currency_of(self.to_bank_account)
+		self.currency = _currency_of(self.from_bank_account) if self.from_bank_account else home
+		self.to_currency = _currency_of(self.to_bank_account) if self.to_bank_account else self.currency
 		self.exchange_rate = _rate(self.company, self.exchange_rate, self.transfer_date, self.currency, self.to_currency)
 		self.base_amount = _converted(self.amount, self.currency, home, home, self.exchange_rate)
 		self.received_amount = _converted(self.amount, self.currency, self.to_currency, home, self.exchange_rate)
@@ -121,13 +121,20 @@ class ResourceAllocation(Document):
 	def check_funds(self):
 		"""It must be money the project has in that bank. A draft can be saved, but it goes for approval, and is approved, only
 		if the money is there."""
-		held = funds.held(self.from_project, self.from_bank_account, self.company)
 		message = None
-		if flt(self.amount) > held + TOLERANCE:
-			message = _("{0} holds only {1} in {2}.").format(
-				_project_name(self.from_project), fmt_money(held, currency=self.currency), self.from_bank_account
-			)
-		elif milestone_funds.control() != milestone_funds.OFF:
+		if self.from_bank_account:
+			held = funds.held(self.from_project, self.from_bank_account, self.company)
+			if flt(self.amount) > held + TOLERANCE:
+				message = _("{0} holds only {1} in {2}.").format(
+					_project_name(self.from_project), fmt_money(held, currency=self.currency), self.from_bank_account
+				)
+		else:
+			pooled = funds.available(self.from_project, self.company)
+			if flt(self.base_amount) > pooled + TOLERANCE:
+				message = _("{0} holds only {1} in the accounts resource allocation draws on.").format(
+					_project_name(self.from_project), fmt_money(max(pooled, 0), currency=_home(self.company))
+				)
+		if not message and milestone_funds.control() != milestone_funds.OFF:
 			# money set aside for the lending project's milestones is not lent
 			free = milestone_funds.position(self.from_project, self.company).unallocated
 			if flt(self.base_amount) > free + milestone_funds.TOLERANCE:
@@ -139,7 +146,7 @@ class ResourceAllocation(Document):
 		frappe.msgprint(message, indicator="orange", alert=True)
 
 	def moves_between_banks(self) -> bool:
-		return self.from_bank_account != self.to_bank_account
+		return bool(self.from_bank_account and self.to_bank_account and self.from_bank_account != self.to_bank_account)
 
 	def before_submit(self):
 		self.refunded_amount = 0
@@ -226,22 +233,25 @@ class ResourceAllocation(Document):
 		amount = flt(amount)
 		if amount <= 0 or amount > flt(self.outstanding_amount) + TOLERANCE:
 			frappe.throw(_("The amount still to refund is {0}.").format(fmt_money(self.outstanding_amount, currency=self.currency)))
-		if not (from_bank_account and to_bank_account):
-			frappe.throw(_("Select the bank accounts the refund comes from and goes to."))
+		if bool(from_bank_account) != bool(to_bank_account):
+			frappe.throw(_("Select both bank accounts the refund comes from and goes to, or neither to refund it from the pooled funds."))
 		on_date = refund_date or nowdate()
 		home = _home(self.company)
-		from_currency, to_currency = _currency_of(from_bank_account), _currency_of(to_bank_account)
+		from_currency = _currency_of(from_bank_account) if from_bank_account else self.currency
+		to_currency = _currency_of(to_bank_account) if to_bank_account else self.currency
 		# with no change of currency nothing is exchanged, so it comes back at the rate it went out
 		if from_currency == to_currency == self.currency:
 			rate = flt(self.exchange_rate) or 1.0
 		else:
 			rate = _rate(self.company, exchange_rate, on_date, self.currency, from_currency, to_currency)
 		bank_amount = _converted(amount, self.currency, from_currency, home, rate)
-		held = funds.held(self.to_project, from_bank_account, self.company)
-		if bank_amount > held + TOLERANCE:
+		held = funds.held(self.to_project, from_bank_account, self.company) if from_bank_account else funds.available(self.to_project, self.company)
+		if (bank_amount if from_bank_account else _converted(amount, self.currency, home, home, rate)) > held + TOLERANCE:
 			frappe.throw(
 				_("{0} holds only {1} in {2}.").format(
-					_project_name(self.to_project), fmt_money(held, currency=from_currency), from_bank_account
+					_project_name(self.to_project),
+					fmt_money(held, currency=from_currency if from_bank_account else home),
+					from_bank_account or _("the accounts resource allocation draws on"),
 				),
 				title=_("Not Enough Funds"),
 			)
@@ -352,7 +362,7 @@ def transfer_deleted(doc, method=None):
 def get_project_funds(company: str, projects) -> dict:
 	"""What each project holds, bank by bank, for the form to show while the allocation is prepared."""
 	frappe.has_permission("Resource Allocation", "read", throw=True)
-	positions = funds.positions(company)
+	positions = funds.positions(company, pooled=True)
 	projects = [project for project in frappe.parse_json(projects) if project]
 	accounts = {
 		account.name: account

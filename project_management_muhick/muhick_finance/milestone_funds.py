@@ -19,7 +19,7 @@ from collections import defaultdict
 
 import frappe
 from frappe import _
-from frappe.utils import flt, fmt_money
+from frappe.utils import flt, fmt_money, getdate
 
 from project_management_muhick.muhick_finance import funds
 from project_management_muhick.muhick_projects import budget_engine
@@ -71,15 +71,20 @@ def _request_phases(requests) -> dict:
 
 
 # ------------------------------------------------------------------ committed and paid
-def commitments(project) -> dict:
-	"""{milestone: {committed, paid}} of the project, in the company's currency."""
+def commitments(project, detail=None) -> dict:
+	"""{milestone: {committed, paid}} of the project, in the company's currency. Given a list as detail, each document's
+	share is added to it: {milestone, doctype, name, date, committed, paid}."""
 	place = tops(project)
 	out = defaultdict(lambda: frappe._dict(committed=0.0, paid=0.0))
 
-	def add(task, committed, paid=0.0):
-		bucket = out[place.get(task, task) if task else NO_MILESTONE]
+	def add(task, committed, paid=0.0, ref=(None, None, None)):
+		milestone = place.get(task, task) if task else NO_MILESTONE
+		bucket = out[milestone]
 		bucket.committed += flt(committed)
 		bucket.paid += flt(paid)
+		if detail is not None:
+			doctype, name, date = ref
+			detail.append(frappe._dict(milestone=milestone, doctype=doctype, name=name, date=date, committed=flt(committed), paid=flt(paid)))
 
 	_orders(project, add)
 	_direct_invoices(project, add)
@@ -98,7 +103,8 @@ def _orders(project, add):
 		"""
 		select poi.parent as po, poi.material_request, poi.base_net_amount,
 			greatest(ifnull(poi.billed_amt, 0), ifnull(poi.received_qty, 0) * ifnull(poi.rate, 0)) * ifnull(po.conversion_rate, 1) as used,
-			po.status, po.base_grand_total, po.base_net_total, po.advance_paid, po.party_account_currency, po.company, po.conversion_rate
+			po.status, po.base_grand_total, po.base_net_total, po.advance_paid, po.party_account_currency, po.company, po.conversion_rate,
+			po.transaction_date
 		from `tabPurchase Order Item` poi
 		inner join `tabPurchase Order` po on po.name = poi.parent
 		where po.docstatus = 1 and poi.project = %(project)s
@@ -115,7 +121,7 @@ def _orders(project, add):
 		advance = budget_engine.in_company_currency(line.advance_paid, line.party_account_currency, line.company, line.conversion_rate)
 		paid = max(advance, paid_on_invoices.get(line.po, 0.0))
 		share = min(paid / flt(line.base_grand_total), 1.0) if flt(line.base_grand_total) > 0 else 0.0
-		add(phases.get(line.material_request), committed, committed * share)
+		add(phases.get(line.material_request), committed, committed * share, ("Purchase Order", line.po, line.transaction_date))
 
 
 def _paid_on_order_invoices(orders) -> dict:
@@ -141,7 +147,7 @@ def _direct_invoices(project, add):
 	"""Supplier invoices with no order and no subcontract behind them, tied to no milestone."""
 	for row in frappe.db.sql(
 		"""
-		select pi.name, sum(pii.base_net_amount) as net, pi.base_grand_total, pi.base_net_total, pi.company,
+		select pi.name, pi.posting_date, sum(pii.base_net_amount) as net, pi.base_grand_total, pi.base_net_total, pi.company,
 			pi.party_account_currency, pi.grand_total, pi.rounded_total, pi.base_rounded_total, pi.outstanding_amount
 		from `tabPurchase Invoice Item` pii
 		inner join `tabPurchase Invoice` pi on pi.name = pii.parent
@@ -153,7 +159,8 @@ def _direct_invoices(project, add):
 		as_dict=True,
 	):
 		committed = flt(row.net) * _gross(row.base_grand_total, row.base_net_total)
-		add(NO_MILESTONE, committed, committed * calc.paid_share(budget_engine.party_total(row), row.outstanding_amount))
+		paid = committed * calc.paid_share(budget_engine.party_total(row), row.outstanding_amount)
+		add(NO_MILESTONE, committed, paid, ("Purchase Invoice", row.name, row.posting_date))
 
 
 def _subcontracts(project, add):
@@ -162,7 +169,7 @@ def _subcontracts(project, add):
 	agreements = frappe.get_all(
 		"Subcontract Agreement",
 		filters={"project": project, "docstatus": 1},
-		fields=["name", "status", "contract_amount", "certified_to_date", "advance_paid", "advance_recovered", "subcontract_rfq"],
+		fields=["name", "status", "contract_amount", "certified_to_date", "advance_paid", "advance_recovered", "subcontract_rfq", "agreement_date"],
 	)
 	if not agreements:
 		return
@@ -188,7 +195,7 @@ def _subcontracts(project, add):
 		spent = paid[agreement.name] + max(flt(agreement.advance_paid) - flt(agreement.advance_recovered), 0)
 		share = min(spent / committed, 1.0) if committed > 0 else 0.0
 		for phase, portion in _spread(committed, rows[agreement.name], rfq_phase.get(agreement.subcontract_rfq)):
-			add(phase, portion, portion * share)
+			add(phase, portion, portion * share, ("Subcontract Agreement", agreement.name, agreement.agreement_date))
 
 
 def _spread(amount, rows, fallback=None) -> list:
@@ -205,7 +212,7 @@ def _requisitions(project, add):
 	requisitions = frappe.get_all(
 		"Project Requisition",
 		filters={"project": project, "docstatus": 1, "status": ("not in", ("Rejected", "Cancelled"))},
-		fields=["name", "phase", "status", "total_amount", "amount_issued", "returned_amount"],
+		fields=["name", "phase", "status", "total_amount", "amount_issued", "returned_amount", "requisition_date"],
 	)
 	accounted = [row.name for row in requisitions if row.status in ("Accounted", "Closed")]
 	spent = defaultdict(float)
@@ -213,20 +220,26 @@ def _requisitions(project, add):
 		for row in frappe.get_all("Project Requisition Expense", filters={"parent": ("in", accounted)}, fields=["parent", "amount"]):
 			spent[row.parent] += flt(row.amount)
 	for row in requisitions:
+		ref = ("Project Requisition", row.name, row.requisition_date)
 		if row.name in accounted:
-			add(row.phase, spent[row.name], spent[row.name])
+			add(row.phase, spent[row.name], spent[row.name], ref)
 		else:
-			add(row.phase, row.total_amount, max(flt(row.amount_issued) - flt(row.returned_amount), 0))
+			add(row.phase, row.total_amount, max(flt(row.amount_issued) - flt(row.returned_amount), 0), ref)
 
 
 def _casual_sheets(project, add):
-	for row in frappe.get_all("Casual Sheet", filters={"project": project, "docstatus": 1}, fields=["phase", "status", "total_amount", "paid_amount"]):
-		add(row.phase, row.total_amount, flt(row.paid_amount) or (flt(row.total_amount) if row.status == "Paid" else 0))
+	for row in frappe.get_all(
+		"Casual Sheet", filters={"project": project, "docstatus": 1}, fields=["name", "phase", "status", "total_amount", "paid_amount", "period_to"]
+	):
+		paid = flt(row.paid_amount) or (flt(row.total_amount) if row.status == "Paid" else 0)
+		add(row.phase, row.total_amount, paid, ("Casual Sheet", row.name, row.period_to))
 
 
 def _claims(project, add):
-	for row in frappe.get_all("Reimbursement Claim", filters={"project": project, "docstatus": 1}, fields=["status", "total_amount"]):
-		add(NO_MILESTONE, row.total_amount, row.total_amount if row.status == "Paid" else 0)
+	for row in frappe.get_all(
+		"Reimbursement Claim", filters={"project": project, "docstatus": 1}, fields=["name", "status", "total_amount", "posting_date"]
+	):
+		add(NO_MILESTONE, row.total_amount, row.total_amount if row.status == "Paid" else 0, ("Reimbursement Claim", row.name, row.posting_date))
 
 
 def _journal_entries(project, add):
@@ -234,7 +247,7 @@ def _journal_entries(project, add):
 	position = defaultdict(budget_engine._empty)
 	budget_engine._journal_costs(project, position)
 	for bucket in position.values():
-		add(NO_MILESTONE, bucket["committed"], bucket["paid"])
+		add(NO_MILESTONE, bucket["committed"], bucket["paid"], ("Journal Entry", None, None))
 
 
 # ------------------------------------------------------------------ allocated and the position
@@ -252,6 +265,32 @@ def allocations(project, exclude=None) -> dict:
 	):
 		out[milestone or NO_MILESTONE] += flt(amount)
 	return out
+
+
+def statement(project, milestone=None) -> list:
+	"""The project's milestone funds document by document, in each milestone's order and then by date: what each allocation
+	gave and what each document committed and paid. With a milestone, that one alone."""
+	detail = []
+	commitments(project, detail)
+	for row in frappe.db.sql(
+		"""
+		select line.milestone, allocation.name, allocation.allocation_date, line.amount from `tabMilestone Allocation Line` line
+		inner join `tabMilestone Allocation` allocation on allocation.name = line.parent
+		where allocation.docstatus = 1 and allocation.project = %(project)s
+		""",
+		{"project": project},
+		as_dict=True,
+	):
+		detail.append(
+			frappe._dict(milestone=row.milestone or NO_MILESTONE, doctype="Milestone Allocation", name=row.name, date=row.allocation_date, allocated=flt(row.amount))
+		)
+	if milestone is not None:
+		detail = [row for row in detail if row.milestone == milestone]
+	order = {name: idx for idx, name in enumerate(phase.name for phase in get_phases(project, ("name",)))}
+	return sorted(
+		(row for row in detail if row.get("allocated") or row.get("committed") or row.get("paid")),
+		key=lambda row: (order.get(row.milestone, len(order) + (row.milestone == NO_MILESTONE)), getdate(row.date) if row.date else getdate("2099-12-31"), row.doctype != "Milestone Allocation"),
+	)
 
 
 def budgets(project) -> dict:

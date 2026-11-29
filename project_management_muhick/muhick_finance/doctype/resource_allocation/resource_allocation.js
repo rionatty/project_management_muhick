@@ -71,12 +71,6 @@ function show_funds(frm) {
 		.then((funds) => {
 			const currency = erpnext.get_currency(frm.doc.company);
 			frm.set_intro(projects.map((project) => funds_line(funds[project], currency)).join("<br>"), "blue");
-			// one bank holds all its money: that is the one
-			const lender = funds[frm.doc.from_project];
-			const holding = lender ? lender.banks.filter((bank) => flt(bank.amount) > 0) : [];
-			if (!frm.doc.from_bank_account && holding.length === 1) {
-				frm.set_value("from_bank_account", holding[0].account);
-			}
 		});
 }
 
@@ -96,7 +90,13 @@ function funds_line(fund, currency) {
 }
 
 function bank_terms(frm) {
-	if (frm.doc.docstatus !== 0 || !frm.doc.company || !frm.doc.from_bank_account) {
+	if (frm.doc.docstatus !== 0 || !frm.doc.company) {
+		return;
+	}
+	// from the pooled funds: in the company's currency, nothing to exchange
+	if (!frm.doc.from_bank_account) {
+		const home = erpnext.get_currency(frm.doc.company);
+		frm.set_value({ currency: home, to_currency: home, company_currency: home, exchange_rate: 1 }).then(() => set_amounts(frm));
 		return;
 	}
 	frappe
@@ -157,7 +157,6 @@ function record_refund(frm) {
 		options: "Account",
 		label,
 		default: value,
-		reqd: 1,
 		get_query: () => bank_accounts(frm),
 		onchange: () => dialog && refund_rate(frm, dialog),
 	});

@@ -42,3 +42,4 @@ project_management_muhick.patches.supplier_evaluation
 project_management_muhick.patches.administration_channel
 project_management_muhick.patches.named_approvers
 project_management_muhick.patches.procurement_plan_tabs
+project_management_muhick.patches.allocations_confirmed

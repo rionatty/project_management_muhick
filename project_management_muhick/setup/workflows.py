@@ -160,6 +160,33 @@ def _journal_entry():
 IS_ADMINISTRATION = "doc.muhick_administration"
 
 
+def _allocation(post_approval_editors=()):
+	"""Funds allocated: prepared by Finance or the department in need, confirmed by the Finance Manager once discussed, then
+	approved by the General Manager. One the Finance Manager prepares is confirmed already and goes to the General Manager."""
+	makers = [FO, FM, PM, COO]
+	by_finance = f'frappe.db.get_value("Has Role", {{"parent": frappe.session.user, "role": "{FM}"}}, "name")'
+	states = (
+		_state(DRAFT, 0, *makers)
+		+ _state(P_FM, 0, FM)
+		+ _state(P_GM, 0, GM)
+		+ _state(APPROVED, 1, GM, *post_approval_editors)
+		+ _state(REJECTED, 0, *makers)
+		+ _state(CANCELLED, 2, GM)
+	)
+	transitions = []
+	for start in (DRAFT, REJECTED):
+		transitions += _t(start, SUBMIT, P_FM, makers, f"not {by_finance}")
+		transitions += _t(start, SUBMIT, P_GM, FM, by_finance)
+	transitions += (
+		_t(P_FM, APPROVE, P_GM, FM)
+		+ _t(P_FM, REJECT, REJECTED, FM)
+		+ _t(P_GM, APPROVE, APPROVED, GM)
+		+ _t(P_GM, REJECT, REJECTED, GM)
+		+ _t(APPROVED, CANCEL, CANCELLED, GM)
+	)
+	return states, transitions
+
+
 def _requisition():
 	"""Project Requisition: PM -> COO -> Finance -> GM, shortened by the approval thresholds.
 	An unbudgeted (exception) claim goes COO -> GM."""
@@ -570,9 +597,9 @@ def get_workflows():
 		"Payment Plan": _chain([FO, FM], [(P_FM, FM), (P_GM, GM)], post_approval_editors=[FO, FM]),
 		"Reimbursement Claim": _reimbursement_claim(),
 		# prepared by the Finance Manager or the department that needs the money, approved by the General Manager
-		"Resource Allocation": _chain([FO, FM, PM, COO], [(P_GM, GM)], post_approval_editors=[FO, FM]),
+		"Resource Allocation": _allocation(post_approval_editors=[FO, FM]),
 		# funds set aside for a project's milestones, as a resource allocation is approved
-		"Milestone Allocation": _chain([FO, FM, PM, COO], [(P_GM, GM)]),
+		"Milestone Allocation": _allocation(),
 		"Payment Request": _payment_request(),
 		# sales: funds for a bid
 		"Sales Requisition": _chain([SE], [(P_HOS, HOS), (P_GM, GM)], post_approval_editors=[FM, FO, SE]),

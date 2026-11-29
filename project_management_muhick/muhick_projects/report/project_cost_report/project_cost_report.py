@@ -10,7 +10,11 @@ from frappe import _
 
 from frappe.utils import flt
 
+from project_management_muhick.muhick_finance import funds, milestone_funds
 from project_management_muhick.muhick_projects import budget_engine
+
+# what each project's money is, as allocated to its milestones
+FUNDS = [("funds_held", "Funds Held"), ("allocated_to_milestones", "Allocated to Milestones"), ("not_yet_allocated", "Not Yet Allocated")]
 
 MONEY = [
 	("original_budget", "Original Budget"),
@@ -70,7 +74,14 @@ def by_cost_code(project):
 				forecast_variance=-unbudgeted,
 			)
 		)
-	return columns, rows + _total(rows, [f for f, _label in MONEY])
+	company = frappe.db.get_value("Project", project, "company")
+	held = funds.positions(company, pooled=True)[project].available
+	money = _funds(project, held)
+	summary = [
+		{"value": money[f], "label": _(label), "datatype": "Currency", "indicator": "Red" if f == "not_yet_allocated" and money[f] < 0 else "Blue"}
+		for f, label in FUNDS
+	]
+	return columns, rows + _total(rows, [f for f, _label in MONEY]), None, None, summary
 
 
 def _total(rows, fields) -> list:
@@ -87,6 +98,7 @@ def by_project(filters):
 		{"fieldname": "contract_value", "label": _("Revised Contract Value"), "fieldtype": "Currency", "width": 150},
 		*money_columns(skip=("estimate_to_complete", "forecast_variance")),
 		{"fieldname": "forecast_margin", "label": _("Forecast Margin"), "fieldtype": "Currency", "width": 140},
+		*({"fieldname": f, "label": _(label), "fieldtype": "Currency", "width": 140} for f, label in FUNDS),
 	]
 	conditions = {"docstatus": 1}
 	if filters.company:
@@ -106,4 +118,16 @@ def by_project(filters):
 		],
 		order_by="project asc",
 	)
-	return columns, rows + _total(rows, ["contract_value", *[f for f, _label in MONEY], "forecast_margin"])
+	cash = funds.positions(filters.company, pooled=True)
+	for row in rows:
+		row.update(_funds(row.project, cash[row.project].available))
+	return columns, rows + _total(rows, ["contract_value", *[f for f, _label in MONEY], "forecast_margin", *[f for f, _label in FUNDS]])
+
+
+def _funds(project, held) -> dict:
+	position = milestone_funds.position(project, cash=held)
+	return {
+		"funds_held": flt(held),
+		"allocated_to_milestones": sum(row.allocated for row in position.milestones.values()),
+		"not_yet_allocated": position.unallocated,
+	}

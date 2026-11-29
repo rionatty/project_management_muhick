@@ -62,7 +62,7 @@
    "in_standard_filter": 1,
    "label": "From Bank Account",
    "options": "Account",
-   "reqd": 1
+   "reqd": 0
   },
   {
    "fieldname": "to_project",
@@ -79,7 +79,7 @@
    "in_standard_filter": 1,
    "label": "To Bank Account",
    "options": "Account",
-   "reqd": 1
+   "reqd": 0
   },
   {
    "fieldname": "company",
@@ -281,7 +281,7 @@
    "link_fieldname": "muhick_resource_allocation"
   }
  ],
- "modified": "2026-11-04 10:00:00.000000",
+ "modified": "2026-11-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Finance",
  "name": "Resource Allocation",

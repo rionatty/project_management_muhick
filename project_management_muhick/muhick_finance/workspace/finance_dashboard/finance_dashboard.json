@@ -38,7 +38,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Finance Reports",
-   "link_count": 11,
+   "link_count": 12,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -71,6 +71,17 @@
    "label": "Milestone Funds",
    "link_count": 0,
    "link_to": "Milestone Funds",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Milestone Funds Statement",
+   "link_count": 0,
+   "link_to": "Milestone Funds Statement",
    "link_type": "Report",
    "onboard": 0,
    "type": "Link"
@@ -411,7 +422,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-11-18 09:00:00.000000",
+ "modified": "2026-11-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Finance",
  "name": "Finance Dashboard",
