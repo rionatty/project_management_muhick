@@ -88,7 +88,7 @@ CARDS = [
 		("Fuel Consumption", "Fuel Consumption", R), ("Vehicle Maintenance", "Vehicle Maintenance", R),
 	]),
 	("Project Reports", [
-		("Project Portfolio", "Project Portfolio", R), ("Project Cost Report", "Project Cost Report", R),
+		("Project Portfolio", "Project Portfolio", R), ("Project Health", "Project Health", R), ("Project Cost Report", "Project Cost Report", R),
 		("Project Material Consumption", "Project Material Consumption", R), ("Phase Plan", "Phase Plan", R),
 		("Proposed vs Certified Valuations", "Proposed vs Certified Valuations", R), ("Procurement Plan", "Procurement Plan", R),
 		("Local Procurement Plan", "Local Procurement Plan", R), ("Import Procurement Plan", "Import Procurement Plan", R),
@@ -237,6 +237,8 @@ items = [
 	link("Home", WS, "Workspace", icon="home"),
 	# ERPNext's Project dashboard and its own Projects page stay one click away
 	link("Projects Dashboard", "Project", "Dashboard", icon="dashboard"),
+	link("Finance Dashboard", "Finance Dashboard", "Workspace", icon="accounting"),
+	link("Operations Dashboard", "Operations Dashboard", "Workspace", icon="dashboard"),
 	link("Projects Workspace", "Projects", "Workspace", icon="project"),
 	link("Project", "Project", icon="projects"),
 ]

@@ -25,6 +25,8 @@
   "dlp_reminder_frequency_days",
   "handover_checklist_section",
   "handover_checklist",
+  "operations_dashboard_section",
+  "operations_dashboard_viewers",
   "budget_control_tab",
   "budget_checks_section",
   "budget_check_level",
@@ -228,6 +230,17 @@
    "fieldtype": "Table",
    "label": "Handover Pack Items",
    "options": "Handover Checklist Template"
+  },
+  {
+   "fieldname": "operations_dashboard_section",
+   "fieldtype": "Section Break",
+   "label": "Operations Dashboard"
+  },
+  {
+   "fieldname": "operations_dashboard_viewers",
+   "fieldtype": "Table MultiSelect",
+   "label": "Dashboard Viewers",
+   "options": "User Group Member"
   },
   {
    "fieldname": "budget_control_tab",
@@ -722,7 +735,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-30 15:00:00.000000",
+ "modified": "2026-11-30 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Muhick Settings",

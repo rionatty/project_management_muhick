@@ -32,8 +32,9 @@ def execute(filters=None):
 		{"fieldname": "item_code", "label": _("Item"), "fieldtype": "Link", "options": "Item", "width": 160},
 		{"fieldname": "item_name", "label": _("Item Name"), "fieldtype": "Data", "width": 220},
 		{"fieldname": "stock_uom", "label": _("UOM"), "fieldtype": "Data", "width": 70},
-		*[{"fieldname": f, "label": _(label), "fieldtype": "Float", "width": 115} for f, label in QUANTITIES],
+		*[{"fieldname": f, "label": _(label), "fieldtype": "Float", "precision": 1, "width": 115} for f, label in QUANTITIES],
 		{"fieldname": "consumed_value", "label": _("Consumed Value"), "fieldtype": "Currency", "width": 140},
+		{"fieldname": "deviation_remarks", "label": _("Deviation Remarks"), "fieldtype": "Small Text", "width": 320},
 	]
 	if not filters.project:
 		return columns, []
@@ -87,6 +88,19 @@ def execute(filters=None):
 	consumed = "se.purpose = 'Material Issue' and ifnull(nullif(d.project, ''), se.project) = %(project)s"
 	add("consumed_qty", stock_entry.format(condition=consumed))
 	add("consumed_value", stock_entry.format(condition=consumed), "amount")
+	# the requests that went beyond the budget or outside the current phase, with why, under each item they asked for
+	deviations = defaultdict(dict)
+	for r in frappe.db.sql(
+		"""select distinct i.item_code, p.name, p.muhick_justification from `tabMaterial Request Item` i
+		inner join `tabMaterial Request` p on p.name = i.parent
+		where p.docstatus = 1 and p.status not in ('Stopped', 'Cancelled') and i.project = %(project)s
+			and (p.muhick_budget_status in ('Exceeds Budget', 'Not Budgeted') or p.muhick_out_of_phase = 1)
+		order by p.transaction_date, p.name""",
+		params,
+		as_dict=True,
+	):
+		if r.item_code:
+			deviations[r.item_code][r.name] = (r.muhick_justification or "").strip()
 	add(
 		"site_balance",
 		"select item_code, sum(actual_qty) as qty from `tabBin` where warehouse in %(site)s group by item_code",
@@ -102,5 +116,6 @@ def execute(filters=None):
 		item = items.get(item_code)
 		row.item_name = item.item_name if item else None
 		row.stock_uom = item.stock_uom if item else None
+		row.deviation_remarks = "; ".join(f"{name}: {why}" if why else name for name, why in deviations.get(item_code, {}).items())
 		rows.append(row)
 	return columns, rows

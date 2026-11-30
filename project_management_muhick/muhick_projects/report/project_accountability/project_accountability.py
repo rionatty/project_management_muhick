@@ -10,7 +10,7 @@ from collections import defaultdict
 
 import frappe
 from frappe import _
-from frappe.utils import flt, getdate, nowdate
+from frappe.utils import flt, getdate, nowdate, strip_html
 
 from project_management_muhick.utils import calc
 
@@ -52,11 +52,34 @@ def execute(filters=None):
 		*purchases(filters.project),
 		*casual_sheets(filters.project),
 		*claims(filters.project),
+		*expense_claims(filters.project),
 	]
+	add_comments(data)
 	data.sort(key=lambda row: (getdate(row["date"]) if row["date"] else getdate("1900-01-01"), row["document"]))
 	if filters.only_open:
 		data = [row for row in data if row["accountability"] != _(ACCOUNTED)]
 	return columns, data
+
+
+def add_comments(rows):
+	"""What has been said on each document's timeline, oldest first, after its own remarks: a comment entered from this
+	report goes on the document's timeline too."""
+	documents = defaultdict(list)
+	for row in rows:
+		documents[row["document_type"]].append(row["document"])
+	said = defaultdict(list)
+	for doctype, names in documents.items():
+		for comment in frappe.get_all(
+			"Comment",
+			filters={"comment_type": "Comment", "reference_doctype": doctype, "reference_name": ("in", names)},
+			fields=["reference_name", "content", "comment_by", "owner"],
+			order_by="creation asc",
+		):
+			text = strip_html(comment.content or "").strip()
+			if text:
+				said[(doctype, comment.reference_name)].append(f"{comment.comment_by or comment.owner}: {text}")
+	for row in rows:
+		row["comments"] = " | ".join(filter(None, [row.get("comments"), *said.get((row["document_type"], row["document"]), [])]))
 
 
 def _subjects(tasks) -> dict:
@@ -304,6 +327,56 @@ def casual_sheets(project) -> list:
 				"to_pay": flt(doc.total_amount) - paid,
 				"variance": flt(doc.variance),
 				"comments": doc.variance_explanation,
+			}
+		)
+	return rows
+
+
+def expense_claims(project) -> list:
+	"""HR expense claims for the project, header or line: what the employee spent, given as an advance or reimbursed. A
+	claim for several projects counts here for its lines on this one."""
+	if "hrms" not in frappe.get_installed_apps():
+		return []
+	names = set(frappe.get_all("Expense Claim", filters={"project": project, "docstatus": 1}, pluck="name"))
+	names |= set(frappe.get_all("Expense Claim Detail", filters={"parenttype": "Expense Claim", "project": project}, pluck="parent"))
+	if not names:
+		return []
+	docs = frappe.get_all(
+		"Expense Claim",
+		filters={"name": ("in", list(names)), "docstatus": 1, "status": ("not in", ("Rejected", "Cancelled"))},
+		fields=[
+			"name", "posting_date", "employee_name", "project", "status", "remark", "total_claimed_amount", "total_sanctioned_amount",
+			"total_advance_amount", "total_amount_reimbursed", "grand_total",
+		],
+	)
+	header = {doc.name: doc.project for doc in docs}
+	here = defaultdict(lambda: [0.0, 0.0])
+	for line in frappe.get_all(
+		"Expense Claim Detail",
+		filters={"parenttype": "Expense Claim", "parent": ("in", list(header) or [""])},
+		fields=["parent", "project", "amount", "sanctioned_amount"],
+	):
+		if (line.project or header[line.parent]) == project:
+			here[line.parent][0] += flt(line.amount)
+			here[line.parent][1] += flt(line.sanctioned_amount)
+	rows = []
+	for doc in docs:
+		claimed, spent = here.get(doc.name) or (flt(doc.total_claimed_amount), flt(doc.total_sanctioned_amount))
+		share = spent / flt(doc.total_sanctioned_amount) if flt(doc.total_sanctioned_amount) else 1.0
+		given = (flt(doc.total_advance_amount) + flt(doc.total_amount_reimbursed)) * share
+		rows.append(
+			{
+				"document_type": "Expense Claim",
+				"document": doc.name,
+				"date": doc.posting_date,
+				"purpose": doc.employee_name,
+				"accountability": _(ACCOUNTED) if doc.status == "Paid" else _("To Reimburse"),
+				"requested": claimed,
+				"given": given,
+				"spent": spent,
+				"balance": given - spent,
+				"to_pay": max(flt(doc.grand_total) - flt(doc.total_amount_reimbursed), 0.0) * share,
+				"comments": doc.remark,
 			}
 		)
 	return rows

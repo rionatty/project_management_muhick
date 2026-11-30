@@ -1,0 +1,38 @@
+{
+ "chart_name": "Project Health Mix",
+ "chart_type": "Custom",
+ "creation": "2026-11-30 21:00:00.000000",
+ "modified": "2026-11-30 21:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "docstatus": 0,
+ "idx": 0,
+ "doctype": "Dashboard Chart",
+ "dynamic_filters_json": "{\"company\": \"frappe.defaults.get_user_default(\\\"Company\\\")\"}",
+ "filters_json": "{}",
+ "is_public": 0,
+ "is_standard": 1,
+ "module": "Muhick Projects",
+ "name": "Project Health Mix",
+ "number_of_groups": 0,
+ "roles": [
+  {
+   "role": "Chief Operating Officer"
+  },
+  {
+   "role": "General Manager"
+  },
+  {
+   "role": "Operations Dashboard Viewer"
+  }
+ ],
+ "show_values_over_chart": 0,
+ "source": "Project Health Mix",
+ "time_interval": "Monthly",
+ "timeseries": 0,
+ "timespan": "Last Year",
+ "type": "Donut",
+ "use_report_chart": 0,
+ "y_axis": [],
+ "custom_options": "{\"colors\": [\"#48bb74\", \"#ecad4b\", \"#e24c4c\"]}"
+}

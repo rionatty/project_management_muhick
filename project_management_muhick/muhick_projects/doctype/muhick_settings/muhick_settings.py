@@ -29,6 +29,8 @@ class MuhickSettings(Document):
 				frappe.throw(_("Turnaround Rules row {0}: Allowed Hours must be more than zero.").format(row.idx))
 
 	def on_update(self):
+		from project_management_muhick.muhick_projects.operations import sync_viewers
 		from project_management_muhick.setup.roles import apply_price_visibility
 
 		apply_price_visibility(bool(self.show_purchase_orders_to_project_managers))
+		sync_viewers()

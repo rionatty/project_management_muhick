@@ -10,7 +10,9 @@ from project_management_muhick.utils.common import COO, FM, FO, GM, PM, PRM, PRO
 ADMIN_MANAGER = "Administration Manager"
 HEAD_OF_SALES = "Head of Sales"
 FLEET_OFFICER = "Fleet Officer"
-ROLES = [PM, COO, FM, GM, FO, PRM, PRO, SK, SSK, SE, ADMIN_MANAGER, HEAD_OF_SALES, FLEET_OFFICER]
+# held by whoever Muhick Settings names to see the Operations Dashboard, and by nobody else
+OPERATIONS_VIEWER = "Operations Dashboard Viewer"
+ROLES = [PM, COO, FM, GM, FO, PRM, PRO, SK, SSK, SE, ADMIN_MANAGER, HEAD_OF_SALES, FLEET_OFFICER, OPERATIONS_VIEWER]
 
 # Muhick job roles bundled with the standard ERPNext roles each one needs.
 # Receipt, supplier invoice and payment sit in different profiles on purpose.

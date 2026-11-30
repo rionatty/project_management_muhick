@@ -1,0 +1,239 @@
+{
+ "app": "project_management_muhick",
+ "charts": [
+  {
+   "chart_name": "Project Health Mix",
+   "label": "Project Health Mix"
+  },
+  {
+   "chart_name": "Project Progress",
+   "label": "Project Progress"
+  }
+ ],
+ "content": "[{\"id\": \"aEhWzjRci8\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Operations</b></span>\", \"col\": 12}}, {\"id\": \"hIoTWijVcQ\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Projects Running\", \"col\": 4}}, {\"id\": \"dioIUCHAnL\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Projects in Red\", \"col\": 4}}, {\"id\": \"fhbX84zvmn\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Milestones Overdue\", \"col\": 4}}, {\"id\": \"vzxM9pnUnA\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Requests Awaiting Approval\", \"col\": 4}}, {\"id\": \"LQJd9d1lwi\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Variations Awaiting Approval\", \"col\": 4}}, {\"id\": \"nj1YybfVH3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Waiting on Operations\", \"col\": 4}}, {\"id\": \"CPZnnYBUxm\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Site Reports This Week\", \"col\": 4}}, {\"id\": \"vP0oEcqvsv\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Projects</b></span>\", \"col\": 12}}, {\"id\": \"KzEPP1u9nV\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Project Health Mix\", \"col\": 4}}, {\"id\": \"gYXt5lJN7I\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Project Progress\", \"col\": 8}}, {\"id\": \"1Rsflmb6YM\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xS9gQzs6tP\", \"type\": \"card\", \"data\": {\"card_name\": \"Operations Reports\", \"col\": 4}}, {\"id\": \"14mhDmZvCz\", \"type\": \"card\", \"data\": {\"card_name\": \"Project Records\", \"col\": 4}}]",
+ "creation": "2026-11-30 21:00:00.000000",
+ "modified": "2026-11-30 21:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "docstatus": 0,
+ "idx": 0,
+ "custom_blocks": [],
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "dashboard",
+ "is_hidden": 0,
+ "label": "Operations Dashboard",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Operations Reports",
+   "link_count": 7,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Project Health",
+   "link_count": 0,
+   "link_to": "Project Health",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Project Portfolio",
+   "link_count": 0,
+   "link_to": "Project Portfolio",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Project Cost Report",
+   "link_count": 0,
+   "link_to": "Project Cost Report",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Milestone Funds Statement",
+   "link_count": 0,
+   "link_to": "Milestone Funds Statement",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Phase Plan",
+   "link_count": 0,
+   "link_to": "Phase Plan",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Project Material Consumption",
+   "link_count": 0,
+   "link_to": "Project Material Consumption",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Pending Approvals",
+   "link_count": 0,
+   "link_to": "Pending Approvals",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Project Records",
+   "link_count": 6,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Project",
+   "link_count": 0,
+   "link_to": "Project",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Task",
+   "link_count": 0,
+   "link_to": "Task",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Site Report",
+   "link_count": 0,
+   "link_to": "Site Report",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Material Request",
+   "link_count": 0,
+   "link_to": "Material Request",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Variation Order",
+   "link_count": 0,
+   "link_to": "Project Variation Order",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Dashboard Viewers",
+   "link_count": 0,
+   "link_to": "Muhick Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "module": "Muhick Projects",
+ "name": "Operations Dashboard",
+ "number_cards": [
+  {
+   "label": "Projects Running",
+   "number_card_name": "Projects Running"
+  },
+  {
+   "label": "Projects in Red",
+   "number_card_name": "Projects in Red"
+  },
+  {
+   "label": "Milestones Overdue",
+   "number_card_name": "Milestones Overdue"
+  },
+  {
+   "label": "Requests Awaiting Approval",
+   "number_card_name": "Requests Awaiting Approval"
+  },
+  {
+   "label": "Variations Awaiting Approval",
+   "number_card_name": "Variations Awaiting Approval"
+  },
+  {
+   "label": "Waiting on Operations",
+   "number_card_name": "Waiting on Operations"
+  },
+  {
+   "label": "Site Reports This Week",
+   "number_card_name": "Site Reports This Week"
+  }
+ ],
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "restrict_to_domain": "",
+ "roles": [
+  {
+   "role": "Chief Operating Officer"
+  },
+  {
+   "role": "General Manager"
+  },
+  {
+   "role": "Operations Dashboard Viewer"
+  }
+ ],
+ "sequence_id": 32.0,
+ "shortcuts": [],
+ "title": "Operations Dashboard",
+ "type": "Workspace"
+}
