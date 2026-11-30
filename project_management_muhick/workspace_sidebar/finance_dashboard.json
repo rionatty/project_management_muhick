@@ -57,6 +57,39 @@
    "collapsible": 1,
    "indent": 0,
    "keep_closed": 0,
+   "label": "Cash Forecast",
+   "link_to": "Cash Forecast",
+   "link_type": "Report",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Finance Exceptions",
+   "link_to": "Finance Exceptions",
+   "link_type": "Report",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Project Health",
+   "link_to": "Project Health",
+   "link_type": "Report",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "indent": 0,
+   "keep_closed": 0,
    "label": "Payables Sheet",
    "link_type": "Report",
    "show_arrow": 0,
@@ -427,7 +460,7 @@
    "link_to": "Bank Instrument"
   }
  ],
- "modified": "2026-11-30 12:00:00.000000",
+ "modified": "2026-11-30 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Finance",
  "name": "Finance Dashboard",

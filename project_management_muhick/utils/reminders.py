@@ -23,7 +23,7 @@ def send_daily_reminders():
 		overdue_accountability, missing_weekly_reports, phases_due_for_claim, expiring_warranties,
 		phases_starting, payables_falling_due, shipments_needing_attention,
 		bids_needing_attention, bank_instruments_needing_attention, contracts_and_maintenance_due, allocations_past_their_refund,
-		bank_reconciliation_due,
+		bank_reconciliation_due, taxes_falling_due,
 	)
 	for job in jobs:
 		try:
@@ -386,3 +386,24 @@ def contracts_and_maintenance_due():
 			doc=frappe._dict(doctype="Vehicle Service Request", name=v.name),
 		)
 		frappe.db.set_value("Vehicle Service Request", v.name, "reminder_sent", 1)
+
+
+def taxes_falling_due():
+	"""On the 10th, Finance hears what withholding tax and VAT are due to URA on the 15th."""
+	if getdate(nowdate()).day != 10:
+		return
+	from project_management_muhick.muhick_finance import finance_summary as figures
+
+	start, _end, due = figures.tax_period()
+	for company in frappe.get_all("Company", pluck="name"):
+		withheld = figures.withholding_deducted(company, start, _end)
+		vat = figures.vat_position(company, start, _end).net
+		if not (withheld or vat):
+			continue
+		currency = figures.currency_of(company)
+		notify_roles(
+			FINANCE_ROLES,
+			_("{0}: withholding tax {1} and net VAT {2} for {3} are due to URA by {4}.").format(
+				company, fmt_money(withheld, currency=currency), fmt_money(vat, currency=currency), getdate(start).strftime("%B %Y"), formatdate(due)
+			),
+		)

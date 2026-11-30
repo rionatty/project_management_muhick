@@ -374,7 +374,7 @@ and certificates, retention, payments and the controls around them.
 
 **Reports, dashboard and printing**
 
-- Thirty-five reports: finance summary, milestone funds, budget cash plan, project accountability, project cost, portfolio, material consumption, phase
+- Thirty-eight reports: finance summary, cash forecast, finance exceptions, project health, milestone funds, budget cash plan, project accountability, project cost, portfolio, material consumption, phase
   plan, proposed against certified valuations, procurement plan, local and import procurement plans, subcontractor plan,
   retention, equipment history, subcontractor performance, pending approvals, three-way match exceptions, role
   permission matrix, procurement status, price trends, freight forwarder performance, bid register, bid margin
@@ -412,18 +412,38 @@ and certificates, retention, payments and the controls around them.
 - Every table in the desk with more columns than the page has room for scrolls sideways, with a bar always in sight
   and each column wide enough to read an amount in full.
 - A workspace with six number cards and two charts.
-- A Finance Dashboard, with its own icon, for Finance and management: a section per department with live figures.
-  Finance: cash and bank, receivable from clients, payable and overdue to suppliers, owed on orders not invoiced, staff
-  cash to account for, bank facilities available, funds not allocated to milestones, payment plans awaiting approval,
-  with charts of cash by account, payables by when due, income by source and spending by department (cost centre) over
-  twelve months. Projects: contract value, certified and received this year, forecast margin, certificates to invoice,
-  requisitions to account for, and each project's budget against committed and actual cost. Procurement: orders placed
+- A Finance Dashboard, with its own icon, for Finance and management: a section per department with live figures, each
+  card opening the report or list its figure comes from. Finance: cash and bank, the lowest cash of the next thirteen
+  weeks, the items needing action, receivable from clients, payable and overdue to suppliers, owed on orders not
+  invoiced, staff cash to account for, bank facilities available, funds not allocated to milestones, payment plans
+  awaiting approval, with the cash forecast and charts of cash by account, payables by when due, income by account and
+  spending by department (cost centre, without depreciation and stock revalued) over twelve months. Taxes due to URA:
+  the withholding tax and net VAT due on the coming 15th. Projects: contract value, certified and received this year,
+  forecast margin, projects at risk, certificates to invoice, requisitions to account for, each project's budget against
+  committed and actual cost, and its work done against budget spent and time gone. Procurement: orders placed
   this month and awaiting approval. Sales: spent on bids this year, bid securities running, bids in progress.
   Administration: fuel and vehicle servicing this month. Its menu lists the finance reports and documents and the
   standard ones (ageing, ledger, trial balance, profit and loss, balance sheet, cash flow, budget variance, profitability,
   bank reconciliation, asset register).
-- The Finance Summary report gives the same across the departments for a period: flows for the period and the fiscal
-  year to date, positions as they stand, then income by source and spending by department.
+- The Finance Summary report gives the same across the departments for a period: each flow for the period, the period
+  before (with the change, green or red as it is better or worse) and the fiscal year to date; each balance (cash, what
+  clients owe, what is owed to suppliers, staff cash) at the start and end of the period from the ledgers; what
+  documents still owe as it stands today; then the taxes due to URA, income by account, spending by department grouped
+  under Head Office and Projects, and the costs nobody spent. Each line opens the report it comes from.
+- Cash Forecast: thirteen weeks from this Monday. Expected in: client invoices by due date, certified work not yet
+  invoiced on the client's credit terms (else 30 days), retention due back after the defects liability period. To go
+  out: supplier invoices by due date, orders not yet invoiced by their terms, approved requisitions, casual sheets,
+  claims, advances and bid securities by the date needed, refunds due, certified subcontract work, bank fees and
+  running costs at the last three months' average. It shows the cash at the end of each week and the first week it
+  would run short; anything overdue falls in the first week.
+- Finance Exceptions lists what needs Finance: invoices held on matching or still without the supplier's invoice
+  number, overdue invoices on no payment plan, overdue accountabilities, guarantees expiring within 30 days, bid
+  securities to cancel, retention due back, plan lines held, approvals waiting over three days, milestones committed
+  beyond their funds and a cash shortfall within four weeks, each with what to do.
+- Project Health: each open project's work done against budget spent and time gone, certified and forecast margin,
+  Red, Amber or Green with the reasons (spending more than 15 points ahead of the work, a loss forecast or a milestone
+  short of funds is Red).
+- On the 10th of each month Finance hears what withholding tax and net VAT are due to URA by the 15th.
 - An "Approval Form" print format for each of the 23 documents that are submitted: the document,
   the record of who approved it and when, and signature boxes. Pick it in the print view, or make
   it the default for a document in Customize Form.

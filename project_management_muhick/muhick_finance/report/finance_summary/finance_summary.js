@@ -9,8 +9,20 @@ frappe.query_reports["Finance Summary"] = {
 	],
 	formatter(value, row, column, data, default_formatter) {
 		value = default_formatter(value, row, column, data);
-		if (data && data.negative_is_bad && flt(data[column.fieldname]) < 0) {
-			value = `<span style="color: var(--red-600)">${value}</span>`;
+		if (!data) {
+			return value;
+		}
+		if (column.fieldname === "measure" && data.route) {
+			// each line opens the report or list it comes from
+			const route = JSON.stringify(data.route.split("|")).replace(/"/g, "&quot;");
+			value = `<a href="#" onclick="frappe.set_route(...${route}); return false;">${value}</a>`;
+		}
+		if (column.fieldname === "change" && data.good && flt(data.change)) {
+			const better = data.good === "up" ? flt(data.change) > 0 : flt(data.change) < 0;
+			value = `<span style="color: var(--${better ? "green" : "red"}-600)">${value}</span>`;
+		}
+		if (data.bold) {
+			value = `<b>${value}</b>`;
 		}
 		return value;
 	},

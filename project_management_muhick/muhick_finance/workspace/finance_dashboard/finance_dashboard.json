@@ -20,9 +20,17 @@
   {
    "chart_name": "Project Budget and Cost",
    "label": "Project Budget and Cost"
+  },
+  {
+   "chart_name": "Cash Forecast",
+   "label": "Cash Forecast"
+  },
+  {
+   "chart_name": "Progress Against Cost",
+   "label": "Progress Against Cost"
   }
  ],
- "content": "[{\"id\": \"5P1nvecWbo\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Finance</b></span>\", \"col\": 12}}, {\"id\": \"yuFTBSknR3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Cash and Bank\", \"col\": 4}}, {\"id\": \"aoIdxanrwV\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Receivable from Clients\", \"col\": 4}}, {\"id\": \"gK86HnyjnL\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Payable to Suppliers\", \"col\": 4}}, {\"id\": \"ogFBnd25Dl\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Overdue to Suppliers\", \"col\": 4}}, {\"id\": \"09Jq7Nj1z3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Owed on Orders Not Invoiced\", \"col\": 4}}, {\"id\": \"yXUwdeU5sv\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Staff Cash to Account For\", \"col\": 4}}, {\"id\": \"M4RMyPQjzV\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Bank Facilities Available\", \"col\": 4}}, {\"id\": \"rRSvZOXhVm\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Funds Not Allocated to Milestones\", \"col\": 4}}, {\"id\": \"ZKr18BE48O\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Payment Plans Awaiting Approval\", \"col\": 4}}, {\"id\": \"jJje6VMpyD\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Cash by Account\", \"col\": 6}}, {\"id\": \"AIbr29zfGm\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Payables by Due\", \"col\": 6}}, {\"id\": \"3dwcgEqOIz\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Income by Source\", \"col\": 6}}, {\"id\": \"yVSVmgZ1Ck\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Spending by Department\", \"col\": 6}}, {\"id\": \"bZJc8Ed4kj\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Projects</b></span>\", \"col\": 12}}, {\"id\": \"lCHjvV8ztS\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Contract Value of Open Projects\", \"col\": 4}}, {\"id\": \"0SrlwS0AUL\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Certified This Year\", \"col\": 4}}, {\"id\": \"b3v8LQK9D6\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Received from Clients This Year\", \"col\": 4}}, {\"id\": \"mTwjoijArT\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Forecast Margin of Open Projects\", \"col\": 4}}, {\"id\": \"N1R4HOA0NO\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Certificates to Invoice\", \"col\": 4}}, {\"id\": \"Ea1899j54x\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Requisitions to Account For\", \"col\": 4}}, {\"id\": \"J03Sk5ArqV\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Project Budget and Cost\", \"col\": 12}}, {\"id\": \"NmyYtWI7Sv\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Procurement</b></span>\", \"col\": 12}}, {\"id\": \"QQ29bgXEQo\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Placed This Month\", \"col\": 4}}, {\"id\": \"K7k5CnLToH\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Awaiting Approval\", \"col\": 4}}, {\"id\": \"ohVz7MGAAI\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Sales</b></span>\", \"col\": 12}}, {\"id\": \"pRP4F66EsG\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Spent on Bids This Year\", \"col\": 4}}, {\"id\": \"oksly3JMuN\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Bid Securities Running\", \"col\": 4}}, {\"id\": \"VXLuhuYukV\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Bids in Progress\", \"col\": 4}}, {\"id\": \"ygQzlOh0VI\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Administration</b></span>\", \"col\": 12}}, {\"id\": \"vyekpeNDFS\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Fleet Spending This Month\", \"col\": 4}}, {\"id\": \"ypeabSIO7k\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Reports and Documents</b></span>\", \"col\": 12}}, {\"id\": \"df5I1xaclB\", \"type\": \"card\", \"data\": {\"card_name\": \"Finance Reports\", \"col\": 4}}, {\"id\": \"Ne4ajX9UBV\", \"type\": \"card\", \"data\": {\"card_name\": \"Accounts Reports\", \"col\": 4}}, {\"id\": \"s6fKSyUj6J\", \"type\": \"card\", \"data\": {\"card_name\": \"Finance Documents\", \"col\": 4}}]",
+ "content": "[{\"id\": \"5P1nvecWbo\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Finance</b></span>\", \"col\": 12}}, {\"id\": \"yuFTBSknR3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Cash and Bank\", \"col\": 4}}, {\"id\": \"WiL9dv4wtf\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Lowest Cash in 13 Weeks\", \"col\": 4}}, {\"id\": \"UQ1VQ3OZRk\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Items Needing Action\", \"col\": 4}}, {\"id\": \"aoIdxanrwV\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Receivable from Clients\", \"col\": 4}}, {\"id\": \"gK86HnyjnL\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Payable to Suppliers\", \"col\": 4}}, {\"id\": \"ogFBnd25Dl\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Overdue to Suppliers\", \"col\": 4}}, {\"id\": \"09Jq7Nj1z3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Owed on Orders Not Invoiced\", \"col\": 4}}, {\"id\": \"yXUwdeU5sv\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Staff Cash to Account For\", \"col\": 4}}, {\"id\": \"M4RMyPQjzV\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Bank Facilities Available\", \"col\": 4}}, {\"id\": \"rRSvZOXhVm\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Funds Not Allocated to Milestones\", \"col\": 4}}, {\"id\": \"ZKr18BE48O\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Payment Plans Awaiting Approval\", \"col\": 4}}, {\"id\": \"t4aQng5VP2\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Cash Forecast\", \"col\": 12}}, {\"id\": \"jJje6VMpyD\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Cash by Account\", \"col\": 6}}, {\"id\": \"AIbr29zfGm\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Payables by Due\", \"col\": 6}}, {\"id\": \"3dwcgEqOIz\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Income by Source\", \"col\": 6}}, {\"id\": \"yVSVmgZ1Ck\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Spending by Department\", \"col\": 6}}, {\"id\": \"pv9O5yqeZ1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Taxes Due to URA</b></span>\", \"col\": 12}}, {\"id\": \"LGKN9bemzY\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"WHT Due on the 15th\", \"col\": 4}}, {\"id\": \"umle29nmwY\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Net VAT Due on the 15th\", \"col\": 4}}, {\"id\": \"bZJc8Ed4kj\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Projects</b></span>\", \"col\": 12}}, {\"id\": \"fq483XZZLT\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Projects at Risk\", \"col\": 4}}, {\"id\": \"lCHjvV8ztS\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Contract Value of Open Projects\", \"col\": 4}}, {\"id\": \"0SrlwS0AUL\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Certified This Year\", \"col\": 4}}, {\"id\": \"b3v8LQK9D6\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Received from Clients This Year\", \"col\": 4}}, {\"id\": \"mTwjoijArT\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Forecast Margin of Open Projects\", \"col\": 4}}, {\"id\": \"N1R4HOA0NO\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Certificates to Invoice\", \"col\": 4}}, {\"id\": \"Ea1899j54x\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Requisitions to Account For\", \"col\": 4}}, {\"id\": \"J03Sk5ArqV\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Project Budget and Cost\", \"col\": 6}}, {\"id\": \"2trKieN4Qr\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Progress Against Cost\", \"col\": 6}}, {\"id\": \"NmyYtWI7Sv\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Procurement</b></span>\", \"col\": 12}}, {\"id\": \"QQ29bgXEQo\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Placed This Month\", \"col\": 4}}, {\"id\": \"K7k5CnLToH\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Awaiting Approval\", \"col\": 4}}, {\"id\": \"ohVz7MGAAI\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Sales</b></span>\", \"col\": 12}}, {\"id\": \"pRP4F66EsG\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Spent on Bids This Year\", \"col\": 4}}, {\"id\": \"oksly3JMuN\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Bid Securities Running\", \"col\": 4}}, {\"id\": \"VXLuhuYukV\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Bids in Progress\", \"col\": 4}}, {\"id\": \"ygQzlOh0VI\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Administration</b></span>\", \"col\": 12}}, {\"id\": \"vyekpeNDFS\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Fleet Spending This Month\", \"col\": 4}}, {\"id\": \"ypeabSIO7k\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Reports and Documents</b></span>\", \"col\": 12}}, {\"id\": \"df5I1xaclB\", \"type\": \"card\", \"data\": {\"card_name\": \"Finance Reports\", \"col\": 4}}, {\"id\": \"Ne4ajX9UBV\", \"type\": \"card\", \"data\": {\"card_name\": \"Accounts Reports\", \"col\": 4}}, {\"id\": \"s6fKSyUj6J\", \"type\": \"card\", \"data\": {\"card_name\": \"Finance Documents\", \"col\": 4}}]",
  "creation": "2026-11-18 09:00:00.000000",
  "custom_blocks": [],
  "docstatus": 0,
@@ -38,7 +46,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Finance Reports",
-   "link_count": 12,
+   "link_count": 15,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -49,6 +57,39 @@
    "label": "Finance Summary",
    "link_count": 0,
    "link_to": "Finance Summary",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Cash Forecast",
+   "link_count": 0,
+   "link_to": "Cash Forecast",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Finance Exceptions",
+   "link_count": 0,
+   "link_to": "Finance Exceptions",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Project Health",
+   "link_count": 0,
+   "link_to": "Project Health",
    "link_type": "Report",
    "onboard": 0,
    "type": "Link"
@@ -422,7 +463,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-11-30 12:00:00.000000",
+ "modified": "2026-11-30 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Finance",
  "name": "Finance Dashboard",
@@ -510,6 +551,26 @@
   {
    "label": "Fleet Spending This Month",
    "number_card_name": "Fleet Spending This Month"
+  },
+  {
+   "label": "Lowest Cash in 13 Weeks",
+   "number_card_name": "Lowest Cash in 13 Weeks"
+  },
+  {
+   "label": "Items Needing Action",
+   "number_card_name": "Items Needing Action"
+  },
+  {
+   "label": "WHT Due on the 15th",
+   "number_card_name": "WHT Due on the 15th"
+  },
+  {
+   "label": "Net VAT Due on the 15th",
+   "number_card_name": "Net VAT Due on the 15th"
+  },
+  {
+   "label": "Projects at Risk",
+   "number_card_name": "Projects at Risk"
   }
  ],
  "owner": "Administrator",
