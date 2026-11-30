@@ -10,19 +10,25 @@ and certificates, retention, payments and the controls around them.
 
 - Sales-to-project handover with a mandatory handover pack the Project Manager accepts or returns.
 - The bid's BOQ is the opportunity's item table, each line an item with its stage (milestone), and
-  the bid price is its total. Its lines are picked one by one, or loaded from the estimate's tabs with
-  Get Lines from the Estimate on the BOQ tab: a line per item in each stage, the quantities of its
-  estimate lines added up, ready for Set Bid Price. Lines with no item yet, and lines priced as a share
-  of the contract value, stay out. The stage goes with the lines to the quotation and the sales order;
+  the bid price is its total. While the bid is prepared it follows the estimate on saving: a line per
+  stage, item, unit and currency of every tab (freight, labour and overheads too), the quantities of its
+  estimate lines added up and an imported good's insurance, duty and levy in its cost. A new line starts
+  at its cost until Set Bid Price prices the BOQ; a priced line keeps its price, a line typed on the BOQ
+  stays, and one the estimate no longer has goes. Lines with no item yet, and lines priced as a share of
+  the contract value, stay out. Each line keeps the currency it is quoted in: its rate and amount in it,
+  and in the bid's at the exchange rate, the bid's one rate for that currency (changed on the BOQ or the
+  estimate, it changes on both). Under the BOQ: its totals by system in each currency and in the bid's,
+  the exchange rates, the import taxes in its prices, and the bid price without VAT, the VAT and the bid
+  price with it. The stage goes with the lines to the quotation and the sales order;
   the project's BOQ is created from the sales order's lines, and the activity plan can take its
   milestones, and the items each one needs, from the BOQ's stages.
 - Bill of Quantities as a list of items from the Item master (stock or non-stock), each with its
   milestone and the quantities requested, purchased and consumed so far in the item's stock unit,
   kept current as requests, orders and issues are submitted. Variation order lines are items too.
 - A bid's cost estimate on the opportunity, laid out sheet by sheet as the business's budget
-  workbook, each sheet a tab: Equipment, Installation Materials, Taxes and Freight, Labour, Tools and
-  Equipment, Preliminaries and Administrative, Budget Summary and Profitability (the tabs named as the
-  workbook's sheets: Taxes, Tools & Equipment, Administrative). Each table has the
+  workbook, each sheet a tab: Equipment (tools and equipment together), Installation Materials, Taxes
+  and Freight, Labour, Preliminaries and Administrative, Budget Summary and Profitability (the tabs
+  named as the workbook's sheets: Taxes, Administrative). Each table has the
   columns of its sheet (system, description, brand, unit, people, qty, rate, amount as quoted,
   amount without VAT, supplier) and its sub totals by system under it. Every line's item or service
   (equipment, materials, labour, transport, commissions...) is picked from the item master and brings
@@ -69,7 +75,7 @@ and certificates, retention, payments and the controls around them.
   good by good with its rates. Every row is checked
   first: with any mistake nothing changes and each one is listed by sheet and row.
 - A project budget laid out like the bid's estimate, tab for tab: Equipment, Installation Materials,
-  Taxes (the tax computation with Freight and Clearing), Labour, Tools & Equipment and Administrative,
+  Taxes (the tax computation with Freight and Clearing), Labour and Administrative (tools with the equipment),
   each with its sub totals, then Budget Summary (with each section against the stages), Profitability
   and Budget Position (the cost codes and totals). A budget starts from all its bid has: the estimate's
   lines tab by tab and its tax computation (or, with no estimate, the BOQ's items at what they cost), the
