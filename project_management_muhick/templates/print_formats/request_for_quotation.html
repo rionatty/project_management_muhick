@@ -1,0 +1,107 @@
+{#- What a supplier receives: the items to quote for and when they are needed, the rate and amount left for its prices, and
+    room for its terms, signature and stamp. It shows no budget and no other supplier. Printed for one supplier, it is
+    addressed to that supplier. -#}
+{%- from "templates/print_formats/standard_macros.html" import add_header with context -%}
+{%- macro number(value) -%}{{ ("%.3f" | format(value or 0)).rstrip("0").rstrip(".") }}{%- endmacro -%}
+{%- set supplier = doc.vendor or (doc.suppliers[0].supplier if doc.suppliers and doc.suppliers | length == 1 else None) -%}
+{%- set row = (doc.suppliers | selectattr("supplier", "equalto", supplier) | list | first) if supplier and doc.suppliers else None -%}
+{%- set supplier_name = (row.supplier_name if row else None) or (frappe.db.get_value("Supplier", supplier, "supplier_name") if supplier else None) -%}
+
+<style>
+	.muhick-rfq { font-size: 12px; }
+	.muhick-rfq h2 { margin: 6px 0 14px; text-align: center; font-size: 16px; font-weight: bold; letter-spacing: 1px; }
+	.muhick-rfq h3 { margin: 16px 0 6px; font-size: 13px; font-weight: bold; }
+	.muhick-rfq table { width: 100%; border-collapse: collapse; }
+	.muhick-rfq table.head > tbody > tr > td { vertical-align: top; }
+	.muhick-rfq table.to { border: 1px solid #333; }
+	.muhick-rfq table.to td, .muhick-rfq table.ref td { padding: 2px 6px; vertical-align: top; }
+	.muhick-rfq td.label { width: 34%; font-weight: bold; white-space: nowrap; }
+	.muhick-rfq .message { margin: 12px 0 4px; }
+	.muhick-rfq table.lines { margin-top: 10px; }
+	.muhick-rfq table.lines th, .muhick-rfq table.lines td { border: 1px solid #333; padding: 3px 6px; vertical-align: top; }
+	.muhick-rfq table.lines th { background: #f4f5f6; }
+	.muhick-rfq .num { text-align: right; white-space: nowrap; }
+	.muhick-rfq tr.total td { font-weight: bold; }
+	.muhick-rfq table.terms { margin-top: 10px; }
+	.muhick-rfq table.terms td { padding: 3px 6px 3px 0; vertical-align: top; }
+	.muhick-rfq table.reply td { border: 1px solid #999; padding: 5px 8px; vertical-align: top; }
+	.muhick-rfq td.blank { height: 26px; }
+	.muhick-rfq td.tall { height: 56px; }
+	.muhick-rfq .notes { margin-top: 14px; font-size: 11px; }
+</style>
+
+<div class="muhick-rfq">
+	{{ add_header(1, 1, doc, letter_head, no_letterhead, footer, print_settings, "<span></span>") }}
+	<h2>{{ _("REQUEST FOR QUOTATION") }}</h2>
+
+	<table class="head">
+		<tr>
+			<td style="width: 58%">
+				<table class="to">
+					<tr><td class="label">{{ _("To") }}:</td><td>{{ supplier_name or "" }}</td></tr>
+					<tr><td class="label">{{ _("Contact Person") }}:</td><td>{{ (row.contact if row else None) or "" }}</td></tr>
+					<tr><td class="label">{{ _("Email") }}:</td><td>{{ (row.email_id if row else None) or "" }}</td></tr>
+				</table>
+			</td>
+			<td style="width: 42%; padding-left: 24px">
+				<table class="ref">
+					<tr><td class="label">{{ _("RFQ No.") }}:</td><td>{{ doc.name }}</td></tr>
+					<tr><td class="label">{{ _("Date") }}:</td><td>{{ frappe.utils.format_date(doc.transaction_date) if doc.transaction_date else "" }}</td></tr>
+					{% if doc.schedule_date %}<tr><td class="label">{{ _("Required By") }}:</td><td>{{ frappe.utils.format_date(doc.schedule_date) }}</td></tr>{% endif %}
+				</table>
+			</td>
+		</tr>
+	</table>
+
+	{% if doc.message_for_supplier %}<div class="message">{{ doc.message_for_supplier }}</div>{% endif %}
+
+	<table class="lines">
+		<thead>
+			<tr>
+				<th style="width: 6%">{{ _("No.") }}</th>
+				<th>{{ _("Description") }}</th>
+				<th class="num" style="width: 9%">{{ _("Quantity") }}</th>
+				<th style="width: 8%">{{ _("Unit") }}</th>
+				<th style="width: 12%">{{ _("Required By") }}</th>
+				<th class="num" style="width: 14%">{{ _("Unit Rate") }}</th>
+				<th class="num" style="width: 16%">{{ _("Amount") }}</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for item in doc.items %}
+			<tr>
+				<td class="num">{{ loop.index }}</td>
+				<td>{{ item.description or item.item_name }}{% if item.supplier_part_no %}<br><small>{{ _("Your Part No.") }}: {{ item.supplier_part_no }}</small>{% endif %}</td>
+				<td class="num">{{ number(item.qty) }}</td>
+				<td>{{ item.uom or "" }}</td>
+				<td>{{ frappe.utils.format_date(item.schedule_date) if item.schedule_date else "" }}</td>
+				<td></td>
+				<td></td>
+			</tr>
+			{% endfor %}
+			<tr class="total"><td colspan="6" class="num">{{ _("Total") }}</td><td></td></tr>
+			<tr><td colspan="6" class="num">{{ _("VAT") }}</td><td></td></tr>
+			<tr class="total"><td colspan="6" class="num">{{ _("Total including VAT") }}</td><td></td></tr>
+		</tbody>
+	</table>
+
+	{% if doc.incoterm or doc.shipping_address_display %}
+	<table class="terms">
+		{% if doc.incoterm %}<tr><td class="label">{{ _("Incoterm") }}:</td><td>{{ doc.incoterm }}{% if doc.named_place %} {{ doc.named_place }}{% endif %}</td></tr>{% endif %}
+		{% if doc.shipping_address_display %}<tr><td class="label">{{ _("Deliver To") }}:</td><td>{{ doc.shipping_address_display }}</td></tr>{% endif %}
+	</table>
+	{% endif %}
+
+	<h3>{{ _("Your Quotation") }}</h3>
+	<table class="reply">
+		<tr><td class="label">{{ _("Currency") }}</td><td class="blank"></td></tr>
+		<tr><td class="label">{{ _("Delivery Period") }}</td><td class="blank"></td></tr>
+		<tr><td class="label">{{ _("Payment Terms") }}</td><td class="blank"></td></tr>
+		<tr><td class="label">{{ _("Valid Until") }}</td><td class="blank"></td></tr>
+		<tr><td class="label">{{ _("Name, Signature and Stamp") }}</td><td class="blank tall"></td></tr>
+		<tr><td class="label">{{ _("Date") }}</td><td class="blank"></td></tr>
+	</table>
+
+	{% if doc.terms %}<div class="notes"><b>{{ _("Terms and Conditions") }}</b>{{ doc.terms }}</div>{% endif %}
+	<p style="margin-top: 14px">{{ _("Send your quotation to {0}, {1}.").format(frappe.get_fullname(doc.owner), doc.owner) }}</p>
+</div>

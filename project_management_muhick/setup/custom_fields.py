@@ -681,6 +681,8 @@ PROPERTY_SETTERS = (
 	("Opportunity", "opportunity_amount", "label", "Bid Price", "Data"),
 	("Opportunity", "opportunity_amount", "in_list_view", "1", "Check"),
 	("Quotation", None, "default_print_format", "Muhick Quotation", "Data"),
+	("Purchase Order", None, "default_print_format", "Muhick LPO", "Data"),
+	("Request for Quotation", None, "default_print_format", "Muhick RFQ", "Data"),
 	("Opportunity", "base_opportunity_amount", "label", "Bid Price (Company Currency)", "Data"),
 	("Opportunity", "organization_details_section", "label", "Organisation", "Data"),
 	("Opportunity", "market_segment", "label", "Sector", "Data"),

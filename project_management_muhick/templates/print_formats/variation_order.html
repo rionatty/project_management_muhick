@@ -1,0 +1,120 @@
+{#- The variation order the client signs: what changes and on whose instruction, its lines with the change in the contract
+    value, the contract value before and after it, and the signatures for the company and for the client. It shows no
+    cost or budget, which stay inside the company. -#}
+{%- from "templates/print_formats/standard_macros.html" import add_header with context -%}
+{%- macro amount(value) -%}{{ frappe.utils.fmt_money(value or 0) }}{%- endmacro -%}
+{%- macro number(value) -%}{{ ("%.3f" | format(value or 0)).rstrip("0").rstrip(".") }}{%- endmacro -%}
+{%- set currency = frappe.db.get_value("Company", doc.company, "default_currency") if doc.company else "" -%}
+{%- set contract = frappe.db.get_value("Project", doc.project, ["muhick_contract_no", "muhick_contract_value"], as_dict=True) if doc.project else None -%}
+{%- set client = frappe.db.get_value("Customer", doc.customer, "customer_name") if doc.customer else None -%}
+{#- the variations approved before this one: dated earlier, or the same day and made earlier -#}
+{%- set earlier = frappe.get_all("Project Variation Order", filters=[["project", "=", doc.project], ["docstatus", "=", 1], ["name", "!=", doc.name], ["variation_date", "<", doc.variation_date]], fields=["total_amount"]) if doc.project and doc.variation_date else [] -%}
+{%- set same_day = frappe.get_all("Project Variation Order", filters=[["project", "=", doc.project], ["docstatus", "=", 1], ["name", "!=", doc.name], ["variation_date", "=", doc.variation_date], ["creation", "<", doc.creation]], fields=["total_amount"]) if doc.project and doc.variation_date and doc.creation else [] -%}
+{%- set before = (earlier | sum(attribute="total_amount")) + (same_day | sum(attribute="total_amount")) -%}
+{%- set steps = frappe.get_all("Approval Turnaround Log", filters={"reference_doctype": doc.doctype, "reference_name": doc.name, "is_open": 0}, fields=["actioned_by", "exited_on"], order_by="entered_on asc") if doc.name else [] -%}
+{%- set approver = steps[-1] if doc.docstatus == 1 and steps else None -%}
+
+<style>
+	.muhick-vo { font-size: 12px; }
+	.muhick-vo h2 { margin: 6px 0 14px; text-align: center; font-size: 16px; font-weight: bold; letter-spacing: 1px; }
+	.muhick-vo h3 { margin: 14px 0 6px; font-size: 13px; font-weight: bold; }
+	.muhick-vo table { width: 100%; border-collapse: collapse; }
+	.muhick-vo table.facts td { border: 1px solid #999; padding: 4px 8px; vertical-align: top; }
+	.muhick-vo td.label { width: 20%; font-weight: bold; }
+	.muhick-vo table.lines { margin-top: 12px; }
+	.muhick-vo table.lines th, .muhick-vo table.lines td { border: 1px solid #333; padding: 3px 6px; vertical-align: top; }
+	.muhick-vo table.lines th { background: #f4f5f6; }
+	.muhick-vo .num { text-align: right; white-space: nowrap; }
+	.muhick-vo tr.total td { font-weight: bold; }
+	.muhick-vo table.summary { width: 55%; margin: 12px 0 0 auto; }
+	.muhick-vo table.summary td { padding: 3px 8px; border-bottom: 1px solid #ddd; }
+	.muhick-vo table.signatures { margin-top: 30px; page-break-inside: avoid; }
+	.muhick-vo table.signatures td { width: 50%; padding-right: 24px; vertical-align: top; }
+	.muhick-vo .sign-line { border-bottom: 1px solid #333; height: 34px; margin-bottom: 4px; }
+</style>
+
+<div class="muhick-vo">
+	{{ add_header(1, 1, doc, letter_head, no_letterhead, footer, print_settings, "<span></span>") }}
+	<h2>{{ _("VARIATION ORDER") }}</h2>
+
+	<table class="facts">
+		<tr>
+			<td class="label">{{ _("Variation Order No.") }}</td><td>{{ doc.name }}</td>
+			<td class="label">{{ _("Date") }}</td><td>{{ frappe.utils.format_date(doc.variation_date) if doc.variation_date else "" }}</td>
+		</tr>
+		<tr>
+			<td class="label">{{ _("Project") }}</td><td>{{ doc.project_name or doc.project or "" }}</td>
+			<td class="label">{{ _("Contract No.") }}</td><td>{{ (contract.muhick_contract_no if contract else None) or "" }}</td>
+		</tr>
+		<tr>
+			<td class="label">{{ _("Client") }}</td><td>{{ client or doc.customer or "" }}</td>
+			<td class="label">{{ _("Client Instruction") }}</td>
+			<td>{{ doc.client_reference or "" }}{% if doc.client_approval_date %} ({{ frappe.utils.format_date(doc.client_approval_date) }}){% endif %}</td>
+		</tr>
+		<tr>
+			<td class="label">{{ _("Variation") }}</td>
+			<td colspan="3">{{ doc.title or "" }}{% if doc.variation_type or doc.nature %} ({{ [_(doc.variation_type) if doc.variation_type else None, _(doc.nature) if doc.nature else None] | select | join(", ") }}){% endif %}</td>
+		</tr>
+	</table>
+
+	{% if doc.description %}
+	<h3>{{ _("Description of the Change") }}</h3>
+	<div>{{ doc.description }}</div>
+	{% endif %}
+
+	<table class="lines">
+		<thead>
+			<tr>
+				<th style="width: 8%">{{ _("Item No.") }}</th>
+				<th>{{ _("Description") }}</th>
+				<th style="width: 8%">{{ _("Unit") }}</th>
+				<th class="num" style="width: 10%">{{ _("Qty (+ / -)") }}</th>
+				<th class="num" style="width: 15%">{{ _("Rate ({0})").format(currency) }}</th>
+				<th class="num" style="width: 17%">{{ _("Amount ({0})").format(currency) }}</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for item in doc.items %}
+			<tr>
+				<td>{{ item.item_no or loop.index }}</td>
+				<td>{{ item.description or item.item_code or "" }}</td>
+				<td>{{ item.uom or "" }}</td>
+				<td class="num">{{ number(item.qty) }}</td>
+				<td class="num">{{ amount(item.rate) }}</td>
+				<td class="num">{{ amount(item.amount) }}</td>
+			</tr>
+			{% endfor %}
+			<tr class="total"><td colspan="5">{{ _("Change in Contract Value") }}</td><td class="num">{{ amount(doc.total_amount) }}</td></tr>
+		</tbody>
+	</table>
+
+	{% if contract and contract.muhick_contract_value %}
+	<table class="summary">
+		<tr><td>{{ _("Original Contract Value") }}</td><td class="num">{{ amount(contract.muhick_contract_value) }}</td></tr>
+		<tr><td>{{ _("Variations Approved Before") }}</td><td class="num">{{ amount(before) }}</td></tr>
+		<tr><td>{{ _("This Variation") }}</td><td class="num">{{ amount(doc.total_amount) }}</td></tr>
+		<tr class="total"><td>{{ _("Revised Contract Value") }}</td><td class="num">{{ amount(contract.muhick_contract_value + before + (doc.total_amount or 0)) }}</td></tr>
+	</table>
+	{% endif %}
+
+	<table class="signatures">
+		<tr>
+			<td>
+				<div><b>{{ _("For {0}").format(doc.company or "") }}</b></div>
+				<div style="margin-top: 8px">{{ _("Prepared by") }}: {{ frappe.get_fullname(doc.owner) }}</div>
+				<div class="sign-line"></div>
+				<div>{{ _("Approved by") }}: {{ frappe.get_fullname(approver.actioned_by) if approver and approver.actioned_by else "" }}</div>
+				<div class="sign-line"></div>
+				<div>{{ _("Date") }}: {{ frappe.utils.format_date(approver.exited_on) if approver and approver.exited_on else "" }}</div>
+			</td>
+			<td>
+				<div><b>{{ _("For the Client") }}</b></div>
+				<div style="margin-top: 8px">{{ _("Name") }}:</div>
+				<div class="sign-line"></div>
+				<div>{{ _("Signature and Stamp") }}:</div>
+				<div class="sign-line"></div>
+				<div>{{ _("Date") }}:</div>
+			</td>
+		</tr>
+	</table>
+</div>
