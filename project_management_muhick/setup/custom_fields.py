@@ -718,6 +718,19 @@ PROPERTY_SETTERS = (
 	("Purchase Invoice", "bill_date", "allow_on_submit", "1", "Check"),
 	# the user writes the payment's remarks; left empty, they say what was paid
 	("Payment Entry", "custom_remarks", "default", "1", "Text"),
+	# a supplier's withholding tax exemption certificate from URA: found by the supplier's TIN (the standard reads an
+	# Indian PAN field the site does not have), at rate 0 when exempt, for any amount in its period
+	("Lower Deduction Certificate", "pan_no", "label", "TIN", "Data"),
+	("Lower Deduction Certificate", "pan_no", "fetch_from", "supplier.tax_id", "Small Text"),
+	("Lower Deduction Certificate", "pan_no", "read_only", "1", "Check"),
+	("Lower Deduction Certificate", "pan_no", "reqd", "0", "Check"),
+	("Lower Deduction Certificate", "section_break_3", "label", "Supplier", "Data"),
+	("Lower Deduction Certificate", "rate", "label", "Withholding Rate %", "Data"),
+	("Lower Deduction Certificate", "rate", "default", "0", "Text"),
+	("Lower Deduction Certificate", "certificate_limit", "reqd", "0", "Check"),
+	("Lower Deduction Certificate", "certificate_limit", "hidden", "1", "Check"),
+	("Lower Deduction Certificate", "tax_withholding_category", "fetch_from", "supplier.tax_withholding_category", "Small Text"),
+	("Lower Deduction Certificate", "tax_withholding_category", "fetch_if_empty", "1", "Check"),
 )
 
 

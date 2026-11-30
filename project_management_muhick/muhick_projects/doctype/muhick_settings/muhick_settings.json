@@ -53,6 +53,10 @@
   "retention_invoicing_method",
   "column_break_5",
   "subcontract_service_item",
+  "client_withholding_section",
+  "client_withholding_account",
+  "column_break_client_withholding",
+  "client_withholding_percent",
   "requisitions_and_accountability_section",
   "block_requisition_if_pending_accountability",
   "column_break_6",
@@ -392,6 +396,27 @@
    "fieldtype": "Link",
    "label": "Item for Subcontract Invoices",
    "options": "Item"
+  },
+  {
+   "fieldname": "client_withholding_section",
+   "fieldtype": "Section Break",
+   "label": "Tax Withheld by Clients"
+  },
+  {
+   "fieldname": "client_withholding_account",
+   "fieldtype": "Link",
+   "label": "Account",
+   "options": "Account"
+  },
+  {
+   "fieldname": "column_break_client_withholding",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "6",
+   "fieldname": "client_withholding_percent",
+   "fieldtype": "Percent",
+   "label": "Rate %"
   },
   {
    "fieldname": "requisitions_and_accountability_section",
@@ -735,7 +760,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-30 21:00:00.000000",
+ "modified": "2026-11-30 22:30:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Muhick Settings",

@@ -154,6 +154,8 @@ doc_events = {
 	"Bank Account": {
 		"on_update": "project_management_muhick.overrides.accounts.bank_details_changed",
 	},
+	# a supplier's withholding tax exemption certificate
+	"Lower Deduction Certificate": {"validate": "project_management_muhick.muhick_finance.withholding.validate_certificate"},
 	"Journal Entry": {
 		"on_update": _track,
 		"on_submit": ["project_management_muhick.overrides.accounts.on_submit_journal_entry", _track],

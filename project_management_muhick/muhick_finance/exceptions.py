@@ -3,8 +3,9 @@
 
 """What needs Finance's attention, in one list: invoices held on matching or still without the supplier's invoice number,
 overdue supplier invoices not on a payment plan, accountabilities overdue, guarantees running out, bid securities to
-cancel, retention due back, plan lines held, approvals waiting too long, milestones short of funds and a cash shortfall
-ahead. Each says where it is, how much, since when and what to do."""
+cancel, retention due back, plan lines held, approvals waiting too long, milestones short of funds, a cash shortfall
+ahead, withholding tax not paid to URA, exemption certificates ending and withholding tax set-up to fix. Each says where
+it is, how much, since when and what to do."""
 
 import frappe
 from frappe import _
@@ -34,6 +35,9 @@ def rows(company) -> list:
 		_approvals_waiting,
 		_milestones_short,
 		_cash_shortfall,
+		_withholding_not_paid,
+		_exemptions_ending,
+		_withholding_set_up,
 	):
 		out.extend(source(company))
 	today = getdate(nowdate())
@@ -212,4 +216,41 @@ def _cash_shortfall(company) -> list:
 	return [
 		_row(_("Cash"), _("Cash runs short in the week of {0}").format(label), "", "", "", -min(ahead.closing), start,
 			_("Collect what clients owe, or plan payments and funds for that week (Cash Forecast)"))
+	]
+
+
+def _withholding_not_paid(company) -> list:
+	from project_management_muhick.muhick_finance import withholding
+
+	position = withholding.not_paid_to_ura(company)
+	if not position.amount:
+		return []
+	return [
+		_row(_("Taxes"), _("Withholding tax not paid to URA"), "", "", "URA", position.amount, position.due,
+			_("Pay it to URA and post the payment to the withholding tax account"))
+	]
+
+
+def _exemptions_ending(company) -> list:
+	return [
+		_row(_("Taxes"), _("Exemption certificate ending"), "Lower Deduction Certificate", row.name, row.supplier, 0, row.valid_upto,
+			_("Ask the supplier for its renewed certificate: without one, tax is withheld again"))
+		for row in frappe.get_all(
+			"Lower Deduction Certificate",
+			filters={"company": company, "valid_upto": ("between", (nowdate(), add_days(nowdate(), EXPIRING_DAYS)))},
+			fields=["name", "supplier", "valid_upto"],
+		)
+	]
+
+
+def _withholding_set_up(company) -> list:
+	"""One line for what the Withholding Tax Check says to fix in the set-up; tax owed to URA has its own line."""
+	from project_management_muhick.muhick_finance import withholding
+
+	to_fix = [row for row in withholding.check(company) if row["status"] == withholding.FIX and row["area"] != _("URA")]
+	if not to_fix:
+		return []
+	return [
+		_row(_("Taxes"), _("Withholding tax set-up: {0} to fix").format(len(to_fix)), "", "", "", 0, None,
+			_("Open the Withholding Tax Check and fix what it lists"))
 	]

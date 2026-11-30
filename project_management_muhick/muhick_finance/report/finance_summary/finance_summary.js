@@ -13,8 +13,9 @@ frappe.query_reports["Finance Summary"] = {
 			return value;
 		}
 		if (column.fieldname === "measure" && data.route) {
-			// each line opens the report or list it comes from
-			const route = JSON.stringify(data.route.split("|")).replace(/"/g, "&quot;");
+			// each line opens the report or list it comes from; a part after "?" is the filters it opens with
+			const parts = data.route.split("|").map((part) => (part.startsWith("?") ? JSON.parse(part.slice(1)) : part));
+			const route = JSON.stringify(parts).replace(/"/g, "&quot;");
 			value = `<a href="#" onclick="frappe.set_route(...${route}); return false;">${value}</a>`;
 		}
 		if (column.fieldname === "change" && data.good && flt(data.change)) {

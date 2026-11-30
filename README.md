@@ -250,6 +250,20 @@ and certificates, retention, payments and the controls around them.
   A subcontractor's invoice made from the Service Receipt Note takes the supplier's withholding tax, as one made from an
   order does, unless the agreement says it does not apply; with tax due and no Tax Withholding Category on the
   supplier, the invoice is refused.
+- Withholding tax: the report Withholding Tax Check lists what is set up and what is missing or wrong, each with what
+  to do: categories with no rate in force, no account for the company or a rate about to end; tax worked out with VAT;
+  local suppliers bought from with no category, or with no TIN; unpaid invoices with no withholding worked out;
+  exemption certificates ignored (a TIN or category not the supplier's), ending or ended; subcontract agreements whose
+  tick and the subcontractor's category disagree; clients or items that would add the tax to client invoices; and tax
+  withheld but not paid to URA by the 15th. Its Set Up button creates what is missing: a category for local suppliers
+  (6% on an invoice of 1,000,000 or more, before VAT) and one for non-resident suppliers (15%), each with the
+  company's account, and the account for tax withheld by clients. It never changes a rate already set.
+- A supplier URA exempts has an exemption certificate (WHT Exemption Certificates in the Finance Dashboard menu) at rate
+  0 for its period: it is found by the supplier's TIN, which the certificate takes from the supplier, and covers any
+  amount; when it ends, tax is withheld again. Finance Exceptions shows those ending within 30 days.
+- Tax a client withholds is entered on the receipt: Tax Withheld by Client adds the deduction, the clients' rate (Muhick
+  Settings, Billing) on the part before VAT of the invoices and orders the receipt is allocated to, to the account
+  named there. The Withholding Tax Register lists it under Withheld by Clients, and the Finance Summary shows it.
 - When a supplier is paid, whoever raised the order and the material request behind it, the payment request, the
   requisition, the advance or the subcontract, and the project's manager, are told. The Finance Manager hears every day
   of supplier invoices overdue.
@@ -395,11 +409,11 @@ and certificates, retention, payments and the controls around them.
 
 **Reports, dashboard and printing**
 
-- Thirty-nine reports: finance summary, cash forecast, finance exceptions, project health, milestone funds and its statement per milestone, budget cash plan, project accountability, project cost, portfolio, material consumption, phase
+- Forty reports: finance summary, cash forecast, finance exceptions, project health, milestone funds and its statement per milestone, budget cash plan, project accountability, project cost, portfolio, material consumption, phase
   plan, proposed against certified valuations, procurement plan, local and import procurement plans, subcontractor plan,
   retention, equipment history, subcontractor performance, pending approvals, three-way match exceptions, role
   permission matrix, procurement status, price trends, freight forwarder performance, bid register, bid margin
-  comparison, staff cash held, payables sheet, payment plan execution, withholding tax register, bank facility
+  comparison, staff cash held, payables sheet, payment plan execution, withholding tax register and check, bank facility
   utilisation, resource envelope, funds needed by project, project funds statement, resource allocation register, fuel
   consumption and vehicle maintenance.
 - Project Accountability takes one project requisition by requisition: what was budgeted and requisitioned, given and
@@ -473,7 +487,8 @@ and certificates, retention, payments and the controls around them.
 - Finance Exceptions lists what needs Finance: invoices held on matching or still without the supplier's invoice
   number, overdue invoices on no payment plan, overdue accountabilities, guarantees expiring within 30 days, bid
   securities to cancel, retention due back, plan lines held, approvals waiting over three days, milestones committed
-  beyond their funds and a cash shortfall within four weeks, each with what to do.
+  beyond their funds, a cash shortfall within four weeks, withholding tax not paid to URA, exemption certificates
+  ending and withholding tax set-up to fix, each with what to do.
 - Project Health: each open project's work done against budget spent and time gone, certified and forecast margin,
   Red, Amber or Green with the reasons (spending more than 15 points ahead of the work, a loss forecast or a milestone
   short of funds is Red).
@@ -556,11 +571,15 @@ again: it only creates what is missing.
      action" to Administration Manager (or the action to Warn), so an administration goods received note can be priced
      again. Stock Settings: the head-office store as the Default Warehouse. Company: Default Buying Terms, the notes
      printed on the LPO.
-2. **Warehouses**: set Store Type on the central store, the transit warehouse and any quarantine store.
-3. **Users**: assign each user one of the "Muhick ..." role profiles.
-4. **Bank facilities**: enter each facility and its limit before recording instruments against it.
-5. **Cost Codes**: review the starter list against the company's budget structure.
-6. **Running projects at go-live**: enter the position before go-live on the project, its BOQ
+2. **Withholding tax**: open the Withholding Tax Check and use Set Up. It needs the withholding tax payable account
+   (a liability) and, for tax clients withhold, an asset account. Confirm the rates and the threshold with Muhick
+   first. Then give each local supplier the category (the supplier list's Edit sets many at once), and record the
+   exemption certificates of suppliers URA exempts.
+3. **Warehouses**: set Store Type on the central store, the transit warehouse and any quarantine store.
+4. **Users**: assign each user one of the "Muhick ..." role profiles.
+5. **Bank facilities**: enter each facility and its limit before recording instruments against it.
+6. **Cost Codes**: review the starter list against the company's budget structure.
+7. **Running projects at go-live**: enter the position before go-live on the project, its BOQ
    lines and its budget cost codes.
 
 ## Things to know

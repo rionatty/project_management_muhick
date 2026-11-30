@@ -6,6 +6,7 @@ the fiscal year to date; each balance at the start and the end of the period; wh
 today. Then the taxes due to URA, income by source, spending by department and the costs nobody spent. Each line opens
 the report it comes from."""
 
+import json
 from collections import defaultdict
 
 import frappe
@@ -13,6 +14,7 @@ from frappe import _
 from frappe.utils import add_days, flt, nowdate
 
 from project_management_muhick.muhick_finance import finance_summary as figures
+from project_management_muhick.muhick_finance import withholding
 
 UP, DOWN, NEUTRAL = "up", "down", ""
 
@@ -32,7 +34,8 @@ def execute(filters=None):
 		rows.append({"measure": title, "indent": 0, "bold": 1})
 
 	def link(route):
-		return {"route": "|".join(route)} if route else {}
+		# a part that is a dict is the filters the report opens with
+		return {"route": "|".join(part if isinstance(part, str) else "?" + json.dumps(part) for part in route)} if route else {}
 
 	def flow(title, measure, good=UP, route=None):
 		period, previous = flt(measure(company, start, end)), flt(measure(company, before_start, before_end))
@@ -84,6 +87,8 @@ def execute(filters=None):
 
 	section(_("Taxes Due to URA"))
 	flow(_("Withholding tax deducted"), figures.withholding_deducted, NEUTRAL, ("query-report", "Withholding Tax Register"))
+	flow(_("Tax withheld by clients (to claim back)"), withholding.withheld_by_clients, NEUTRAL,
+		("query-report", "Withholding Tax Register", {"view": "Withheld by Clients"}))
 	flow(_("VAT on sales"), lambda c, s, e: figures.vat_position(c, s, e).output, NEUTRAL)
 	flow(_("VAT on purchases"), lambda c, s, e: figures.vat_position(c, s, e).input, NEUTRAL)
 	flow(_("Net VAT"), lambda c, s, e: figures.vat_position(c, s, e).net, NEUTRAL)

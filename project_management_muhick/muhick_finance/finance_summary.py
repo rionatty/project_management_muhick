@@ -343,11 +343,14 @@ def withholding_deducted(company, start, end) -> float:
 
 
 def vat_accounts(company) -> list:
-	"""The VAT accounts: tax accounts the sales and purchase tax templates post to, other than withholding tax."""
+	"""The VAT accounts: tax accounts the sales and purchase tax templates post to, other than withholding tax (withheld
+	from suppliers, or by clients)."""
+	from project_management_muhick.muhick_finance.withholding import account_for_clients
+
 	heads = set(frappe.get_all("Sales Taxes and Charges", filters={"parenttype": "Sales Taxes and Charges Template"}, pluck="account_head"))
 	heads |= set(frappe.get_all("Purchase Taxes and Charges", filters={"parenttype": "Purchase Taxes and Charges Template"}, pluck="account_head"))
 	accounts = frappe.get_all("Account", filters={"name": ("in", list(heads) or [""]), "company": company, "account_type": "Tax"}, pluck="name")
-	return sorted(set(accounts) - set(withholding_accounts(company)))
+	return sorted(set(accounts) - set(withholding_accounts(company)) - {account_for_clients()})
 
 
 def vat_position(company, start, end) -> frappe._dict:

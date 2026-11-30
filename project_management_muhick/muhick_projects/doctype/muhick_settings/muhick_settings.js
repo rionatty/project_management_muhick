@@ -13,6 +13,7 @@ frappe.ui.form.on("Muhick Settings", {
 		["import_vat_account", "import_duty_account", "import_levy_account"].forEach((field) => {
 			frm.set_query(field, () => ({ filters: { is_group: 0 } }));
 		});
+		frm.set_query("client_withholding_account", () => ({ filters: { is_group: 0, root_type: "Asset" } }));
 		["central_store_warehouse", "goods_in_transit_warehouse"].forEach((field) => {
 			frm.set_query(field, () => ({ filters: { is_group: 0 } }));
 		});
