@@ -134,11 +134,7 @@ def setup_defaults():
 		if not frappe.db.exists("Labour Trade", trade):
 			frappe.get_doc(doctype="Labour Trade", trade_name=trade).insert(ignore_permissions=True)
 
-	# the first list only: a reason taken off it stays off
-	if not frappe.db.count("Supplier Selection Reason"):
-		for reason in SELECTION_REASONS:
-			frappe.get_doc(doctype="Supplier Selection Reason", selection_reason=reason).insert(ignore_permissions=True)
-
+	setup_selection_reasons()
 	setup_crm_lists()
 
 	settings = frappe.get_single("Muhick Settings")
@@ -156,6 +152,13 @@ def setup_defaults():
 	if changed:
 		settings.flags.ignore_mandatory = True
 		settings.save(ignore_permissions=True)
+
+
+def setup_selection_reasons():
+	"""The reasons for choosing a supplier, when the list is empty: a reason taken off it later stays off."""
+	if not frappe.db.count("Supplier Selection Reason"):
+		for reason in SELECTION_REASONS:
+			frappe.get_doc(doctype="Supplier Selection Reason", selection_reason=reason).insert(ignore_permissions=True)
 
 
 def setup_crm_lists():
