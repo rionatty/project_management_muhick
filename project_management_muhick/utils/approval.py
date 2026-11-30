@@ -58,12 +58,13 @@ NOTIFY_ON_PENDING = {
 	"Payment Request": [FM, FO],
 }
 
-# an administration purchase is followed by the Administration Manager and the General Manager, not Procurement
+# an administration purchase is followed by the Administration Manager and, from its order, the Finance Manager; not by
+# Procurement or the General Manager
 ADMINISTRATION_ON_APPROVAL = {
-	"Material Request": [ADM, GM],
+	"Material Request": [ADM],
 	"Supplier Evaluation": [ADM, PRO],
 	"Procurement Requisition": [ADM, FO],
-	"Purchase Order": [ADM],
+	"Purchase Order": [ADM, FM],
 	"Purchase Receipt": [FM, FO],
 }
 ADMINISTRATION_ON_PENDING = {"Procurement Requisition": [ADM]}
@@ -137,9 +138,6 @@ def _on_state_change(doc, state, previous=None):
 		subject = _("{0}{1} is waiting for your approval").format(_("URGENT: ") if _is_urgent(doc) else "", label)
 		notify(approvers(get_approver_roles(doc.doctype, state)), subject, doc=doc)
 		told = list((ADMINISTRATION_ON_PENDING if _is_administration(doc) else NOTIFY_ON_PENDING).get(doc.doctype, []))
-		if doc.doctype == "Material Request" and _is_administration(doc):
-			# the company's own request: the General Manager sees it, though only Finance approves it
-			told.append(GM)
 		notify_roles(told, _("{0} has been raised and is awaiting approval").format(label), doc=doc, extra_users=_project_managers(doc))
 	elif state == "RFQ Issued":
 		notify_roles([FM, PRM], _("{0} has been issued to subcontractors").format(label), doc=doc)

@@ -45,3 +45,4 @@ project_management_muhick.patches.procurement_plan_tabs
 project_management_muhick.patches.allocations_confirmed
 project_management_muhick.patches.delivery_locations
 project_management_muhick.patches.purchase_series
+project_management_muhick.patches.administration_approvals

@@ -74,7 +74,7 @@ class ProcurementReport(Document):
 				entry["amount"] += flt(row.amount)
 				reason = found.reasons.get(row.supplier_quotation)
 				if reason:
-					entry["reasons"][reason.reason] = None
+					entry["reasons"]["; ".join(part for part in (reason.selection_reason, reason.reason) if part)] = None
 					entry["evaluation"] = entry["evaluation"] or reason.parent
 		self.set("suppliers", [])
 		for entry in suppliers.values():
@@ -125,7 +125,7 @@ def _where_each_stands(request_rows) -> frappe._dict:
 		found.reasons = {
 			row.supplier_quotation: row
 			for row in frappe.get_all(
-				"Supplier Evaluation Supplier", filters={"supplier_quotation": ("in", list(quotations)), "docstatus": 1}, fields=["parent", "supplier_quotation", "reason"]
+				"Supplier Evaluation Supplier", filters={"supplier_quotation": ("in", list(quotations)), "docstatus": 1}, fields=["parent", "supplier_quotation", "selection_reason", "reason"]
 			)
 		}
 	for row in frappe.get_all(

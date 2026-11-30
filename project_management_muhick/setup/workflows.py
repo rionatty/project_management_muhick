@@ -311,36 +311,36 @@ def _material_request():
 
 def _supplier_evaluation():
 	"""The supplier selection: the officer sends the evaluation, and the Procurement Manager approves or rejects every choice on
-	it at once. On an administration purchase the Administration Manager sends it and the General Manager decides. Quotations
+	it at once. On an administration purchase the Administration Manager sends it and the Finance Manager decides. Quotations
 	themselves are recorded and no longer go for approval one by one."""
 	officers = ["Purchase User", PRO]
 	select = SUBMIT
 	states = (
 		_state(DRAFT, 0, *officers, ADM)
 		+ _state(P_PRM, 0, PRM)
-		+ _state(P_GM, 0, GM)
-		+ _state(APPROVED, 1, PRM, GM)
+		+ _state(P_FM, 0, FM)
+		+ _state(APPROVED, 1, PRM, FM)
 		+ _state(REJECTED, 0, *officers, ADM)
-		+ _state(CANCELLED, 2, PRM, GM)
+		+ _state(CANCELLED, 2, PRM, FM)
 	)
 	transitions = []
 	for start in (DRAFT, REJECTED):
 		transitions += _t(start, select, P_PRM, officers, "not doc.administration_purchase")
-		transitions += _t(start, select, P_GM, [*officers, ADM], "doc.administration_purchase")
+		transitions += _t(start, select, P_FM, [*officers, ADM], "doc.administration_purchase")
 	transitions += (
 		_t(P_PRM, APPROVE, APPROVED, PRM)
 		+ _t(P_PRM, REJECT, REJECTED, PRM)
-		+ _t(P_GM, APPROVE, APPROVED, GM)
-		+ _t(P_GM, REJECT, REJECTED, GM)
-		+ _t(APPROVED, CANCEL, CANCELLED, [PRM, GM])
+		+ _t(P_FM, APPROVE, APPROVED, FM)
+		+ _t(P_FM, REJECT, REJECTED, FM)
+		+ _t(APPROVED, CANCEL, CANCELLED, [PRM, FM])
 	)
 	return states, transitions
 
 
 def _procurement_requisition():
 	"""The COO, the Finance Manager and the General Manager, which the approval limits can end early. An administration
-	purchase goes to the Finance Manager and then the General Manager, whatever its value. The officer may still correct
-	prices while it is under approval; the change is logged."""
+	purchase goes to the Finance Manager alone, whatever its value. The officer may still correct prices while it is under
+	approval; the change is logged."""
 	raisers = [PRO, PRM]
 	route = "doc.approval_route"
 	is_admin = "doc.administration_purchase"
@@ -361,8 +361,8 @@ def _procurement_requisition():
 		_t(P_COO, APPROVE, APPROVED, COO, f'{route} == "{ROUTE_ENDS[0]}"')
 		+ _t(P_COO, APPROVE, P_FM, COO, f'{route} != "{ROUTE_ENDS[0]}"')
 		+ _t(P_COO, REJECT, REJECTED, COO)
-		+ _t(P_FM, APPROVE, APPROVED, FM, f'{route} == "{ROUTE_ENDS[1]}" and not {is_admin}')
-		+ _t(P_FM, APPROVE, P_GM, FM, f'{route} != "{ROUTE_ENDS[1]}" or {is_admin}')
+		+ _t(P_FM, APPROVE, APPROVED, FM, f'{route} == "{ROUTE_ENDS[1]}" or {is_admin}')
+		+ _t(P_FM, APPROVE, P_GM, FM, f'{route} != "{ROUTE_ENDS[1]}" and not {is_admin}')
 		+ _t(P_FM, REJECT, REJECTED, FM)
 		+ _t(P_GM, APPROVE, APPROVED, GM)
 		+ _t(P_GM, REJECT, REJECTED, GM)

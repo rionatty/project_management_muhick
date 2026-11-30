@@ -400,9 +400,13 @@ def _reasons_chosen(quotations) -> str:
 	if not quotations:
 		return ""
 	rows = frappe.get_all(
-		"Supplier Evaluation Supplier", filters={"supplier_quotation": ("in", list(quotations)), "docstatus": 1}, fields=["supplier_name", "reason"]
+		"Supplier Evaluation Supplier",
+		filters={"supplier_quotation": ("in", list(quotations)), "docstatus": 1},
+		fields=["supplier_name", "selection_reason", "reason"],
 	)
-	return "\n".join(f"{row.supplier_name}: {row.reason}" for row in rows if row.reason)
+	return "\n".join(
+		f"{row.supplier_name}: {'; '.join(part for part in (row.selection_reason, row.reason) if part)}" for row in rows if row.selection_reason or row.reason
+	)
 
 
 def _quotation_lines(names, requisition=None, only=None) -> tuple[list, dict]:

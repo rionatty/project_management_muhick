@@ -12,6 +12,35 @@ from project_management_muhick.utils.common import FM, PRM, get_settings, notify
 NOT_CLEARED = ("Pending", "Rejected")
 
 
+@frappe.whitelist()
+def expected_deliveries(supplier: str) -> list:
+	"""The supplier's orders still to arrive, with when each is expected and its consignment, for its record."""
+	frappe.has_permission("Supplier", "read", supplier, throw=True)
+	if not frappe.has_permission("Purchase Order", "read"):
+		return []
+	orders = frappe.get_list(
+		"Purchase Order",
+		filters={"supplier": supplier, "docstatus": 1, "per_received": ("<", 100), "status": ("not in", ("Closed", "Completed", "On Hold"))},
+		fields=["name", "transaction_date", "schedule_date", "muhick_estimated_arrival", "per_received"],
+		order_by="schedule_date asc",
+		limit_page_length=50,
+	)
+	consignments = {
+		row.purchase_order: row
+		for row in frappe.get_all(
+			"Import Shipment",
+			filters={"purchase_order": ("in", [order.name for order in orders] or [""])},
+			fields=["name", "purchase_order", "shipment_status"],
+			order_by="creation asc",
+		)
+	}
+	for order in orders:
+		order.expected = order.muhick_estimated_arrival or order.schedule_date
+		consignment = consignments.get(order.name)
+		order.consignment, order.shipment_status = (consignment.name, consignment.shipment_status) if consignment else (None, None)
+	return sorted(orders, key=lambda order: str(order.expected or ""))
+
+
 def validate(doc, method=None):
 	if doc.is_new() and not doc.get("muhick_onboarding_status"):
 		_start_onboarding(doc)

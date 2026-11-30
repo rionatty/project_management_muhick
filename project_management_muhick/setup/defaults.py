@@ -63,6 +63,12 @@ SUPPLIER_ONBOARDING = [
 
 LABOUR_TRADES = ["Electrician", "Plumber", "Mason", "Welder", "Painter", "Carpenter", "Helper", "Machine Operator"]
 
+# why a supplier is chosen on an evaluation; the Procurement Manager keeps the list
+SELECTION_REASONS = [
+	"Lowest price", "Best value for money", "Meets the specification", "Shortest delivery time", "Better payment terms",
+	"Sole supplier", "Goods in stock", "Proven past performance", "Brand specified by the client",
+]
+
 # where leads come from (ERPNext's Source list, which bids use too) and the client's sector
 LEAD_SOURCES = [
 	("e-GP Portal", "Tenders on the government electronic procurement portal"),
@@ -127,6 +133,11 @@ def setup_defaults():
 	for trade in LABOUR_TRADES:
 		if not frappe.db.exists("Labour Trade", trade):
 			frappe.get_doc(doctype="Labour Trade", trade_name=trade).insert(ignore_permissions=True)
+
+	# the first list only: a reason taken off it stays off
+	if not frappe.db.count("Supplier Selection Reason"):
+		for reason in SELECTION_REASONS:
+			frappe.get_doc(doctype="Supplier Selection Reason", selection_reason=reason).insert(ignore_permissions=True)
 
 	setup_crm_lists()
 

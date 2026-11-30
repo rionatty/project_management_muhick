@@ -199,8 +199,9 @@ def _totals(quotations, requested, cells, home) -> list:
 
 def _columns(quotations, requested, cells, budgets) -> list:
 	columns = [
-		{"fieldname": "item_code", "label": _("Item"), "fieldtype": "Link", "options": "Item", "width": 130},
-		{"fieldname": "item_name", "label": _("Item Name"), "fieldtype": "Data", "width": 240},
+		# frozen: they stay in view while the suppliers' columns scroll past
+		{"fieldname": "item_code", "label": _("Item"), "fieldtype": "Link", "options": "Item", "width": 130, "sticky": 1},
+		{"fieldname": "item_name", "label": _("Item Name"), "fieldtype": "Data", "width": 240, "sticky": 1},
 		{"fieldname": "qty", "label": _("Qty"), "fieldtype": "Float", "width": 80},
 		{"fieldname": "uom", "label": _("UOM"), "fieldtype": "Data", "width": 70},
 	]

@@ -113,8 +113,8 @@ class SupplierEvaluation(Document):
 				)
 
 	def set_suppliers(self):
-		"""A row for each supplier chosen, with what it was chosen for; the reasons typed stay with their quotations."""
-		reasons = {row.supplier_quotation: row.reason for row in self.suppliers}
+		"""A row for each supplier chosen, with what it was chosen for; the reasons given stay with their quotations."""
+		reasons = {row.supplier_quotation: (row.selection_reason, row.reason) for row in self.suppliers}
 		chosen = {}
 		for line in self.lines:
 			if line.supplier_quotation:
@@ -128,7 +128,8 @@ class SupplierEvaluation(Document):
 				row["amount"] += flt(line.amount)
 		self.set("suppliers", [])
 		for name, row in chosen.items():
-			self.append("suppliers", {**row, "reason": reasons.get(name)})
+			picked, details = reasons.get(name) or (None, None)
+			self.append("suppliers", {**row, "selection_reason": picked, "reason": details})
 		requested = [line for line in self.lines if line.request_for_quotation_item]
 		self.items_selected = sum(1 for line in requested if line.supplier_quotation)
 		self.items_not_selected = len(requested) - self.items_selected
@@ -137,7 +138,7 @@ class SupplierEvaluation(Document):
 	def check_ready(self):
 		if not self.items_selected:
 			frappe.throw(_("Choose a supplier for at least one line."))
-		missing = [row.supplier_name or row.supplier for row in self.suppliers if not (row.reason or "").strip()]
+		missing = [row.supplier_name or row.supplier for row in self.suppliers if not row.selection_reason and not (row.reason or "").strip()]
 		if missing:
 			frappe.throw(_("Give the reason for choosing {0}.").format(", ".join(missing)))
 		today = getdate(nowdate())

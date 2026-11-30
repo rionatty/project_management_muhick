@@ -47,6 +47,7 @@ doctype_js = {
 	"Purchase Receipt": "public/js/purchase_receipt.js",
 	"Request for Quotation": "public/js/request_for_quotation.js",
 	"Supplier Quotation": "public/js/supplier_quotation.js",
+	"Supplier": "public/js/supplier.js",
 	"Sales Order": "public/js/sales_order.js",
 	"Stock Entry": "public/js/stock_entry.js",
 	"Task": "public/js/task.js",
@@ -121,7 +122,10 @@ doc_events = {
 	# who decides a step: a role's approver group, kept to enabled users holding the role
 	"User Group": {"validate": "project_management_muhick.utils.approval.validate_approver_group"},
 	"User": {"on_update": "project_management_muhick.utils.approval.leave_approver_groups"},
-	"Supplier Quotation": {"validate": "project_management_muhick.overrides.buying.validate_supplier_quotation"},
+	"Supplier Quotation": {
+		"validate": "project_management_muhick.overrides.buying.validate_supplier_quotation",
+		"before_submit": "project_management_muhick.overrides.buying.before_submit_supplier_quotation",
+	},
 	"Supplier Evaluation": _approval_events,
 	"Purchase Order": {
 		"validate": ["project_management_muhick.overrides.buying.validate_purchase_order", _funds_check],

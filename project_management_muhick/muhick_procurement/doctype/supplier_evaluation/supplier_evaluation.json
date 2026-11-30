@@ -170,7 +170,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-09 10:00:00.000000",
+ "modified": "2026-11-30 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Procurement",
  "name": "Supplier Evaluation",
@@ -270,7 +270,10 @@
    "read": 1,
    "report": 1,
    "role": "Finance Manager",
-   "share": 1
+   "share": 1,
+   "write": 1,
+   "submit": 1,
+   "cancel": 1
   },
   {
    "email": 1,

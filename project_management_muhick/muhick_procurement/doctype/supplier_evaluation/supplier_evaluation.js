@@ -10,9 +10,10 @@ const SHADED = "background: var(--green-highlight-color, #ecfdf5);";
 
 frappe.ui.form.on("Supplier Evaluation", {
 	setup(frm) {
-		// a row for each supplier chosen in the view above; only its reason is typed
+		// a row for each supplier chosen in the view above; only its reason is given
 		frm.set_df_property("suppliers", "cannot_add_rows", true);
 		frm.set_df_property("suppliers", "cannot_delete_rows", true);
+		frm.set_query("selection_reason", "suppliers", () => ({ filters: { disabled: 0 } }));
 	},
 
 	refresh(frm) {
@@ -223,7 +224,7 @@ function sync_beyond(frm, data) {
 // a row for each supplier chosen, its reason kept while it stays chosen
 function sync_suppliers(frm) {
 	const reasons = {};
-	(frm.doc.suppliers || []).forEach((row) => (reasons[row.supplier_quotation] = row.reason));
+	(frm.doc.suppliers || []).forEach((row) => (reasons[row.supplier_quotation] = { selection_reason: row.selection_reason, reason: row.reason }));
 	const chosen = {};
 	(frm.doc.lines || []).forEach((line) => {
 		if (!line.supplier_quotation) {
@@ -237,7 +238,10 @@ function sync_suppliers(frm) {
 		row.amount += flt(line.amount);
 	});
 	frm.clear_table("suppliers");
-	Object.values(chosen).forEach((row) => frm.add_child("suppliers", { ...row, reason: reasons[row.supplier_quotation] || "" }));
+	Object.values(chosen).forEach((row) => {
+		const kept = reasons[row.supplier_quotation] || {};
+		frm.add_child("suppliers", { ...row, selection_reason: kept.selection_reason || "", reason: kept.reason || "" });
+	});
 	const requested = requested_lines(frm);
 	const selected = requested.filter((line) => line.supplier_quotation);
 	frm.doc.items_selected = selected.length;

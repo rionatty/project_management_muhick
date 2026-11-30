@@ -168,6 +168,12 @@ def validate_supplier_quotation(doc, method=None):
 	_check_budget(doc)
 
 
+def before_submit_supplier_quotation(doc, method=None):
+	"""A quotation is recorded with the supplier's own copy, scanned or as received, so its prices can be checked against it."""
+	if not frappe.db.exists("File", {"attached_to_doctype": doc.doctype, "attached_to_name": doc.name}):
+		frappe.throw(_("Attach the supplier's quotation, scanned or as received, before submitting {0}.").format(doc.name))
+
+
 def _show_budget_on_rows(doc):
 	"""What the budget holds of each row's item and allows for one, in the row's own unit."""
 	for project in {row.project for row in doc.items if row.project}:
