@@ -268,7 +268,12 @@ class PaymentPlan(Document):
 		if line.supplier not in suppliers:
 			frappe.throw(_("Payment Lines row {0}: select which supplier on {1} is paid.").format(line.idx, source.name))
 		if not line.mode_of_payment:
-			line.mode_of_payment = source.mode_of_payment
+			own = frappe.db.get_value(
+				"Procurement Requisition Supplier",
+				{"parent": source.name, "parenttype": "Procurement Requisition", "supplier": line.supplier},
+				"mode_of_payment",
+			)
+			line.mode_of_payment = own or source.mode_of_payment
 		share = [row for row in rows if row.supplier == line.supplier]
 		projects = {row.project for row in share}
 		due_dates = [getdate(row.schedule_date) for row in share if row.schedule_date]
@@ -418,11 +423,29 @@ class PaymentPlan(Document):
 	def get_approved_requisitions(self):
 		"""Suppliers on approved requisitions, for what their terms call for now: the advance, or the whole amount on
 		delivery. Credit waits for the invoice, though a line can still be added by hand."""
+		up_front = ("Advance", "On Delivery")
+		with_supplier_up_front = frappe.get_all(
+			"Procurement Requisition Supplier",
+			filters={"parenttype": "Procurement Requisition", "payment_terms_type": ("in", up_front)},
+			pluck="parent",
+			distinct=True,
+		)
 		for requisition in frappe.get_all(
 			"Procurement Requisition",
-			filters={"company": self.company, "docstatus": 1, "payment_terms_type": ("in", ("Advance", "On Delivery"))},
+			filters={"company": self.company, "docstatus": 1},
+			or_filters={"payment_terms_type": ("in", up_front), "name": ("in", with_supplier_up_front or [""])},
 			fields=["name", "payment_terms_type", "advance_percent", "mode_of_payment"],
 		):
+			# each supplier is paid on its own terms, else the requisition's
+			own_terms = {
+				row.supplier: row
+				for row in frappe.get_all(
+					"Procurement Requisition Supplier",
+					filters={"parent": requisition.name, "parenttype": "Procurement Requisition"},
+					fields=["supplier", "payment_terms_type", "advance_percent", "mode_of_payment"],
+				)
+				if row.payment_terms_type
+			}
 			shares = {}
 			for row in frappe.get_all(
 				"Procurement Requisition Item",
@@ -431,10 +454,14 @@ class PaymentPlan(Document):
 			):
 				shares.setdefault(row.supplier, [row.supplier_name, 0])[1] += flt(row.base_amount)
 			for supplier, (supplier_name, amount) in shares.items():
-				part = flt(requisition.advance_percent) / 100 if requisition.payment_terms_type == "Advance" else 1
+				terms = own_terms.get(supplier) or requisition
+				if terms.payment_terms_type not in up_front:
+					continue
+				part = flt(terms.advance_percent) / 100 if terms.payment_terms_type == "Advance" else 1
 				due = amount * part - paid_on_requisition(requisition.name, supplier)
 				self.add_line(
-					"Procurement Requisition", requisition.name, due, supplier_name, supplier=supplier, mode_of_payment=requisition.mode_of_payment
+					"Procurement Requisition", requisition.name, due, supplier_name, supplier=supplier,
+					mode_of_payment=terms.mode_of_payment or requisition.mode_of_payment,
 				)
 		for advance in frappe.get_all(
 			"Subcontract Advance",

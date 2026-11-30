@@ -104,9 +104,19 @@
 	</table>
 
 	<div class="terms">
-		<b>{{ _("Payment Terms") }}:</b> {{ _(doc.payment_terms_type) if doc.payment_terms_type else "" }}
-		{%- if doc.payment_terms_type == "Advance" and doc.advance_percent %} ({{ number(doc.advance_percent) }}%){% endif -%}
-		{%- if doc.payment_terms_type == "Credit" and doc.credit_days %} ({{ _("{0} days").format(doc.credit_days) }}){% endif %}
+		<b>{{ _("Payment Terms") }}:</b>
+		{%- for row in (doc.supplier_terms or []) %}
+			{{ row.supplier_name or row.supplier }}: {{ _(row.payment_terms_type) if row.payment_terms_type else "" }}
+			{%- if row.payment_terms_type == "Advance" and row.advance_percent %} ({{ number(row.advance_percent) }}%){% endif -%}
+			{%- if row.payment_terms_type == "Credit" and row.credit_days %} ({{ _("{0} days").format(row.credit_days) }}){% endif -%}
+			{%- if not loop.last %};{% endif %}
+		{%- else %}
+			{{ _(doc.payment_terms_type) if doc.payment_terms_type else "" }}
+			{%- if doc.payment_terms_type == "Advance" and doc.advance_percent %} ({{ number(doc.advance_percent) }}%){% endif -%}
+			{%- if doc.payment_terms_type == "Credit" and doc.credit_days %} ({{ _("{0} days").format(doc.credit_days) }}){% endif %}
+		{%- endfor %}
+		{% if doc.incoterm %}&nbsp;&nbsp;<b>{{ _("Incoterm") }}:</b> {{ doc.incoterm }}{% if doc.named_place %} {{ doc.named_place }}{% endif %}{% endif %}
+		{% if doc.delivery_date %}&nbsp;&nbsp;<b>{{ _("Delivery Date") }}:</b> {{ frappe.utils.format_date(doc.delivery_date) }}{% endif %}
 		{% if doc.delivery_period %}&nbsp;&nbsp;<b>{{ _("Delivery Period") }}:</b> {{ doc.delivery_period }}{% endif %}
 		{% if doc.delivery_location %}&nbsp;&nbsp;<b>{{ _("Delivery Location") }}:</b> {{ doc.delivery_location }}{% endif %}
 	</div>

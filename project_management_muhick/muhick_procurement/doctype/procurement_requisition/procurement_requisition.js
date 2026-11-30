@@ -2,6 +2,12 @@
 // For license information, please see license.txt
 
 frappe.ui.form.on("Procurement Requisition", {
+	onload(frm) {
+		// a row per supplier, made from the lines
+		frm.set_df_property("supplier_terms", "cannot_add_rows", true);
+		frm.set_df_property("supplier_terms", "cannot_delete_rows", true);
+	},
+
 	setup(frm) {
 		frm.set_query("cost_code", "items", () => ({ filters: { disabled: 0 } }));
 	},

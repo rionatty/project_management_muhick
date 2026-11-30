@@ -275,7 +275,18 @@ CUSTOM_FIELDS = {
 	],
 	"Request for Quotation": _chain("suppliers", BUDGET_CHECK),
 	"Supplier Quotation": _chain("company", [ADMINISTRATION]) + _chain("project", BUDGET_CHECK),
-	"Purchase Receipt": _chain("company", [ADMINISTRATION]) + _chain("project", BUDGET_CHECK) + _chain("supplier_delivery_note", CONSIGNMENT_PLACE),
+	"Purchase Receipt": _chain(
+		"company",
+		[
+			ADMINISTRATION,
+			dict(fieldname="muhick_price_change_reason", label="Reason for the Price Change", fieldtype="Small Text", depends_on="muhick_administration"),
+		],
+	)
+	+ _chain("project", BUDGET_CHECK)
+	+ _chain(
+		"supplier_delivery_note",
+		[_ro("muhick_estimated_arrival", "Estimated Date of Arrival", "Date"), *CONSIGNMENT_PLACE],
+	),
 	"Payment Request": _chain("company", [ADMINISTRATION]),
 	"Landed Cost Voucher": _chain("company", [_ro("muhick_import_shipment", "Consignment", "Link", options="Import Shipment")]),
 	"Purchase Order": _chain(
@@ -289,8 +300,9 @@ CUSTOM_FIELDS = {
 			dict(fieldname="muhick_credit_days", label="Credit Days", fieldtype="Int", depends_on="eval:doc.muhick_payment_type=='Credit'"),
 			dict(fieldname="muhick_mode_of_payment", label="Mode of Payment", fieldtype="Link", options="Mode of Payment"),
 			_ro("muhick_paid_on_requisition", "Paid on the Requisition", "Currency", options="Company:company:default_currency", depends_on="muhick_paid_on_requisition"),
-			dict(fieldname="muhick_delivery_location", label="Delivery Location", fieldtype="Data"),
+			dict(fieldname="muhick_delivery_location", label="Delivery Location", fieldtype="Link", options="Location"),
 			dict(fieldname="muhick_delivery_period", label="Delivery Period / Lead Time", fieldtype="Data"),
+			dict(fieldname="muhick_estimated_arrival", label="Estimated Date of Arrival", fieldtype="Date", allow_on_submit=1),
 			dict(fieldname="muhick_acceptance_criteria", label="Acceptance Criteria", fieldtype="Small Text"),
 			_ro("muhick_risk_class", "Risk Class", "Select", options="\nLow\nMedium\nHigh"),
 			_ro("muhick_approval_route", "Approval Route", "Select", options="\nFirst Approver Only\nUp to Second Approver\nFull Route"),

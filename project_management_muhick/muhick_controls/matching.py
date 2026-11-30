@@ -122,10 +122,24 @@ def _lines(doc) -> list[dict]:
 					invoice_rate=flt(row.rate if same_currency else row.base_rate),
 					billed_qty=_billed_before(row.po_detail, doc.name) + flt(row.qty),
 				)
+				# an administration purchase may be priced again on its goods received note
+				priced = _priced_on_receipt(row)
+				if priced:
+					line["order_rate"] = flt(priced.rate if same_currency else priced.base_rate)
 				if line["needs_receipt"] and not received and order.muhick_procurement_type == "International":
 					line.update(needs_receipt=False, awaiting_goods=True)
 		lines.append(line)
 	return lines
+
+
+def _priced_on_receipt(row):
+	"""The price an administration purchase was received at: on the goods received note the invoice line is made from, else
+	on the latest one for its order line."""
+	filters = {"name": row.pr_detail} if row.get("pr_detail") else {"purchase_order_item": row.po_detail, "docstatus": 1}
+	receipt = frappe.get_all("Purchase Receipt Item", filters=filters, fields=["rate", "base_rate", "parent"], order_by="creation desc", limit=1)
+	if receipt and frappe.db.get_value("Purchase Receipt", receipt[0].parent, "muhick_administration"):
+		return receipt[0]
+	return None
 
 
 def _accepted_qty(po_detail) -> float:

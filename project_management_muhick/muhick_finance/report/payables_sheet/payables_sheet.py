@@ -87,7 +87,7 @@ def _orders(filters, currency) -> list:
 		fields=[
 			"name", "supplier", "supplier_name", "transaction_date", "schedule_date", "base_grand_total", "base_rounded_total",
 			"per_billed", "per_received", "advance_paid", "party_account_currency", "conversion_rate", "payment_terms_template",
-			"muhick_procurement_requisition",
+			"muhick_procurement_requisition", "muhick_payment_type", "muhick_advance_percent", "muhick_credit_days", "muhick_estimated_arrival",
 		],
 	)
 	if not orders:
@@ -128,7 +128,12 @@ def _orders(filters, currency) -> list:
 		if not_invoiced < 0.01:
 			continue
 		advance = _in_company_currency(currency, order.party_account_currency, order.advance_paid, order.conversion_rate)
-		requisition = terms.get(order.muhick_procurement_requisition)
+		# the order's own terms, its supplier's on the requisition, else the requisition's
+		requisition = (
+			frappe._dict(payment_terms_type=order.muhick_payment_type, advance_percent=order.muhick_advance_percent, credit_days=order.muhick_credit_days)
+			if order.muhick_payment_type
+			else terms.get(order.muhick_procurement_requisition)
+		)
 		rows.append(
 			frappe._dict(
 				supplier=order.supplier,
@@ -153,7 +158,7 @@ def _order_due(order, requisition, received, schedule, advance):
 	"""When an order is to be paid, by its requisition's terms: on credit, the credit days after the goods come, or are due
 	to; on delivery, when they come; an advance at once, until it is paid. Otherwise by the order's payment schedule, or
 	when the goods are needed."""
-	arrives = received or order.schedule_date or order.transaction_date
+	arrives = received or order.get("muhick_estimated_arrival") or order.schedule_date or order.transaction_date
 	kind = requisition.payment_terms_type if requisition else None
 	if kind == "Credit":
 		return add_days(arrives, cint(requisition.credit_days))

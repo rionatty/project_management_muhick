@@ -27,6 +27,17 @@ frappe.ui.form.on("Material Request", {
 				__("View")
 			);
 		}
+		if (frm.doc.docstatus === 1 && frm.doc.material_request_type === "Purchase" && frappe.model.can_create("Procurement Requisition")) {
+			frm.add_custom_button(
+				__("Procurement Requisition"),
+				() =>
+					frappe.model.open_mapped_doc({
+						method: "project_management_muhick.muhick_procurement.doctype.procurement_requisition.procurement_requisition.make_from_material_request",
+						frm,
+					}),
+				__("Create")
+			);
+		}
 		offer_phase_items(frm);
 		const status = frm.doc.muhick_budget_status;
 		if (status === "Exceeds Budget" || status === "Not Budgeted") {

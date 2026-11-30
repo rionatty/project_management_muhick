@@ -23,7 +23,7 @@ from frappe.utils import cint, flt, fmt_money, formatdate, getdate, now_datetime
 from project_management_muhick.muhick_projects import budget_engine
 from project_management_muhick.muhick_projects.utils import draft_status, leaving_draft
 from project_management_muhick.overrides import supplier as supplier_api
-from project_management_muhick.overrides.buying import OVER_BUDGET, _approved_overrun, _requests_approved_over_budget
+from project_management_muhick.overrides.buying import OVER_BUDGET, _approved_overrun, _requests_approved_over_budget, purchase_series
 from project_management_muhick.utils import calc
 from project_management_muhick.utils.approval import get_route
 from project_management_muhick.utils.common import COO, FINANCE_ROLES, administration_purchase, get_settings, notify_roles
@@ -32,17 +32,66 @@ BEING_PREPARED = (None, "", "Draft", "Rejected")
 RISKS = ("Low", "Medium", "High")
 
 
+def _terms_key(terms) -> tuple:
+	"""What payment terms come to, to tell a supplier's own terms from the defaults."""
+	return (terms.get("payment_terms_type"), flt(terms.get("advance_percent")), cint(terms.get("credit_days")), terms.get("mode_of_payment"))
+
+
 class ProcurementRequisition(Document):
 	def validate(self):
 		quotations = self.set_lines()
 		self.administration_purchase = administration_purchase(self.items)
 		self.set_item_values()
+		self.set_supplier_terms()
 		self.set_budget_status()
 		self.set_route()
 		self.status = draft_status(self)
 		self.check_rejection()
 		self.log_change()
 		self.warn_about_suppliers(quotations)
+
+	def set_supplier_terms(self):
+		"""A row per supplier with what it is to be paid and its payment terms. A supplier takes the default terms until
+		given terms of its own, and follows the defaults when they change."""
+		before = self.get_doc_before_save()
+		old_default = _terms_key(before) if before else None
+		kept = {row.supplier: row for row in self.get("supplier_terms") or [] if row.payment_terms_type}
+		totals, lines, names = defaultdict(float), defaultdict(int), {}
+		for row in self.items:
+			if row.supplier:
+				totals[row.supplier] += flt(row.base_amount)
+				lines[row.supplier] += 1
+				names[row.supplier] = row.supplier_name
+		rows = []
+		for supplier, amount in totals.items():
+			own = kept.get(supplier)
+			terms = own if own and _terms_key(own) != old_default else self
+			rows.append(
+				{
+					"supplier": supplier,
+					"supplier_name": names[supplier],
+					"lines": lines[supplier],
+					"amount": amount,
+					"payment_terms_type": terms.payment_terms_type,
+					"advance_percent": terms.advance_percent,
+					"credit_days": terms.credit_days,
+					"mode_of_payment": terms.mode_of_payment or self.mode_of_payment,
+				}
+			)
+		self.set("supplier_terms", rows)
+
+	def terms_of(self, supplier) -> frappe._dict:
+		"""A supplier's payment terms: its own row's, else the defaults."""
+		row = next((r for r in self.get("supplier_terms") or [] if r.supplier == supplier and r.payment_terms_type), None)
+		if row:
+			return frappe._dict(
+				payment_terms_type=row.payment_terms_type, advance_percent=row.advance_percent, credit_days=row.credit_days,
+				mode_of_payment=row.mode_of_payment or self.mode_of_payment,
+			)
+		return frappe._dict(
+			payment_terms_type=self.payment_terms_type, advance_percent=self.advance_percent, credit_days=self.credit_days,
+			mode_of_payment=self.mode_of_payment,
+		)
 
 	def set_lines(self) -> dict:
 		"""Every line stands on an approved quotation, which says who supplies it and at what exchange rate. A
@@ -180,7 +229,11 @@ class ProcurementRequisition(Document):
 			reason
 			for applies, reason in (
 				(settings.high_risk_single_quotation and cint(self.quotations_compared) < 2, _("single quotation")),
-				(settings.high_risk_advance_payment and self.payment_terms_type == "Advance", _("advance payment")),
+				(
+					settings.high_risk_advance_payment
+					and "Advance" in {self.payment_terms_type, *(row.payment_terms_type for row in self.get("supplier_terms") or [])},
+					_("advance payment"),
+				),
 				(settings.high_risk_international and self.procurement_type == "International", _("international procurement")),
 			)
 			if applies
@@ -420,13 +473,11 @@ def _quotation_lines(names, requisition=None, only=None) -> tuple[list, dict]:
 		s.name: s.country for s in frappe.get_all("Supplier", filters={"name": ("in", [q.supplier for q in quotations])}, fields=["name", "country"])
 	}
 	projects = {line["project"] or None for line in lines}
-	warehouses = {line["warehouse"] for line in lines if line["warehouse"]}
 	lead_time = max((cint(item.lead_time_days) for q in quotations for item in q.items), default=0)
 	return lines, {
 		"company": company,
 		"project": projects.pop() if len(projects) == 1 else None,
 		"procurement_type": "International" if any(_is_abroad(q, countries, home_country, home_currency) for q in quotations) else "Local",
-		"delivery_location": warehouses.pop() if len(warehouses) == 1 else None,
 		"delivery_period": _("{0} days").format(lead_time) if lead_time else None,
 		"evaluation_summary": _reasons_chosen({line["supplier_quotation"] for line in lines}),
 	}
@@ -479,6 +530,16 @@ def make_from_procurement_report(source_name: str):
 	for line in lines:
 		doc.append("items", line)
 	return doc
+
+
+@frappe.whitelist()
+def make_from_material_request(source_name: str):
+	"""From the material request: the requisition for its items with a supplier chosen on its approved evaluation."""
+	from project_management_muhick.muhick_procurement.doctype.procurement_report.procurement_report import refresh_report
+
+	frappe.get_doc("Material Request", source_name).check_permission("read")
+	frappe.has_permission("Procurement Report", "read", throw=True)
+	return make_from_procurement_report(refresh_report(source_name))
 
 
 @frappe.whitelist()
@@ -580,8 +641,11 @@ def _make_order(requisition, rows) -> str:
 	today = getdate(nowdate())
 	projects = {row.project for row in rows}
 	order = frappe.new_doc("Purchase Order")
+	terms = requisition.terms_of(rows[0].supplier)
 	order.update(
 		{
+			# numbered on in the business's own series of local or imported purchases
+			"naming_series": purchase_series("Purchase Order", requisition.procurement_type == "International"),
 			"supplier": rows[0].supplier,
 			"company": requisition.company,
 			"currency": rows[0].currency,
@@ -589,16 +653,21 @@ def _make_order(requisition, rows) -> str:
 			"project": projects.pop() if len(projects) == 1 else None,
 			"muhick_procurement_requisition": requisition.name,
 			"muhick_procurement_type": requisition.procurement_type,
-			"muhick_payment_type": requisition.payment_terms_type,
-			"muhick_advance_percent": requisition.advance_percent,
-			"muhick_credit_days": requisition.credit_days,
-			"muhick_mode_of_payment": requisition.mode_of_payment,
+			"muhick_payment_type": terms.payment_terms_type,
+			"muhick_advance_percent": terms.advance_percent,
+			"muhick_credit_days": terms.credit_days,
+			"muhick_mode_of_payment": terms.mode_of_payment,
 			"muhick_delivery_location": requisition.delivery_location,
 			"muhick_delivery_period": requisition.delivery_period,
+			"incoterm": requisition.get("incoterm"),
+			"named_place": requisition.get("named_place"),
 		}
 	)
+	# the delivery date agreed with the supplier is when the order requires its goods
+	agreed = getdate(requisition.delivery_date) if requisition.get("delivery_date") else None
 	for row in rows:
-		required = max(getdate(row.schedule_date), today) if row.schedule_date else today
+		wanted = agreed or (getdate(row.schedule_date) if row.schedule_date else None)
+		required = max(wanted, today) if wanted else today
 		order.append(
 			"items",
 			{

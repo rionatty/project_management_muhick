@@ -54,6 +54,9 @@ class ImportShipment(Document):
 			self.lc_required = 1
 
 	def on_update(self):
+		# the order's estimated arrival follows the consignment's planned arrival
+		if self.purchase_order and self.planned_arrival and self.has_value_changed("planned_arrival"):
+			frappe.db.set_value("Purchase Order", self.purchase_order, "muhick_estimated_arrival", self.planned_arrival, update_modified=False)
 		if self.commercial_invoice and self.has_value_changed("commercial_invoice"):
 			notify_roles(
 				[FM, FO],

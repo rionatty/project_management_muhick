@@ -16,7 +16,7 @@ from collections import defaultdict
 
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import flt, getdate
 
 from project_management_muhick.muhick_controls import matching, sod
 from project_management_muhick.muhick_finance.doctype.payment_plan.payment_plan import paid_on_account
@@ -187,6 +187,7 @@ def _show_budget_on_rows(doc):
 def validate_purchase_order(doc, method=None):
 	_fill_cost_codes(doc, "Material Request Item", "material_request_item")
 	doc.muhick_administration = administration_purchase(doc.items)
+	_set_order_arrival(doc)
 	if doc.get("muhick_procurement_requisition"):
 		doc.muhick_procurement_type = frappe.db.get_value(
 			"Procurement Requisition", doc.muhick_procurement_requisition, "procurement_type"
@@ -359,10 +360,46 @@ def refresh_budgets(doc, method=None):
 def validate_purchase_receipt(doc, method=None):
 	_fill_cost_codes(doc, "Purchase Order Item", "purchase_order_item")
 	doc.muhick_administration = administration_order(doc.items)
+	_set_estimated_arrival(doc)
+	_check_price_changes(doc)
 	stock_api.refuse_client_store(doc)
 	sod.check_purchase_receipt(doc)
 	_check_budget_past_order(doc)
 	_place_on_consignment(doc)
+
+
+def _set_order_arrival(doc):
+	"""When an order's goods are expected: the date they are required by, until a date of their own is given."""
+	before = doc.get_doc_before_save()
+	following = not doc.get("muhick_estimated_arrival") or (
+		before is not None
+		and before.get("schedule_date")
+		and before.get("muhick_estimated_arrival")
+		and getdate(before.muhick_estimated_arrival) == getdate(before.schedule_date)
+	)
+	if following and doc.get("schedule_date"):
+		doc.muhick_estimated_arrival = doc.schedule_date
+
+
+def _set_estimated_arrival(doc):
+	"""When the goods were expected: the earliest estimated arrival of the orders the receipt is for."""
+	orders = {row.purchase_order for row in doc.items if row.purchase_order}
+	dates = [date for date in frappe.get_all("Purchase Order", filters={"name": ("in", list(orders) or [""])}, pluck="muhick_estimated_arrival") if date]
+	doc.muhick_estimated_arrival = min(dates) if dates else None
+
+
+def _check_price_changes(doc):
+	"""An administration purchase may be priced again on its goods received note where the price changed on delivery; the
+	reason is given, and its invoice is matched against that price."""
+	if not doc.get("muhick_administration"):
+		return
+	rows = {row.purchase_order_item: row for row in doc.items if row.purchase_order_item}
+	if not rows:
+		return
+	ordered = dict(frappe.get_all("Purchase Order Item", filters={"name": ("in", list(rows))}, fields=["name", "rate"], as_list=True))
+	changed = [str(row.idx) for key, row in rows.items() if abs(flt(row.rate) - flt(ordered.get(key))) >= 0.01]
+	if changed and not (doc.get("muhick_price_change_reason") or "").strip():
+		frappe.throw(_("Row {0}: priced differently from the purchase order. Give the reason for the price change.").format(", ".join(changed)))
 
 
 # ------------------------------------------------------------------ where a consignment is
@@ -441,8 +478,9 @@ def before_submit_purchase_invoice(doc, method=None):
 		)
 
 
-# the series supplier invoices are numbered in, until Muhick Settings names others
-LOCAL_SERIES, INTERNATIONAL_SERIES = "ACC-PINV-LOC-.YYYY.-", "ACC-PINV-INT-.YYYY.-"
+# local and imported purchases are numbered on in the business's own two series, until Muhick Settings names others
+LOCAL_SERIES, INTERNATIONAL_SERIES = "LOC.#####.", "IMP.#####."
+PURCHASE_DOCTYPES = ("Purchase Order", "Purchase Invoice")
 
 
 def is_international_supplier(supplier) -> bool:
@@ -457,9 +495,24 @@ def is_international_supplier(supplier) -> bool:
 
 
 def invoice_series() -> tuple[str, str]:
+	"""The series of local purchases and of imported ones."""
 	from project_management_muhick.utils.common import setting
 
 	return setting("local_invoice_series", LOCAL_SERIES), setting("international_invoice_series", INTERNATIONAL_SERIES)
+
+
+def _stem(series) -> str:
+	"""What a series counts by: its prefix."""
+	return (series or "").split(".")[0]
+
+
+def purchase_series(doctype, international) -> str:
+	"""The series a purchase is numbered in: the document's own option that counts on from the local or the imported one."""
+	series = invoice_series()[1 if international else 0]
+	options = [option for option in (frappe.get_meta(doctype).get_field("naming_series").options or "").split("\n") if option]
+	if series in options:
+		return series
+	return next((option for option in options if _stem(option) == _stem(series)), series)
 
 
 def before_insert_purchase_invoice(doc, method=None):
@@ -467,18 +520,19 @@ def before_insert_purchase_invoice(doc, method=None):
 	own, and so does the charge invoice of a landed cost voucher."""
 	if doc.get("is_return") or doc.get("custom_landed_cost_voucher_reference") or not doc.supplier:
 		return
-	local, international = invoice_series()
-	doc.naming_series = international if is_international_supplier(doc.supplier) else local
+	doc.naming_series = purchase_series(doc.doctype, is_international_supplier(doc.supplier))
 
 
-def ensure_invoice_series():
-	"""The two series in the invoice's list, so they can be picked there too."""
+def ensure_purchase_series():
+	"""The two series in the order's and the invoice's lists, so they can be picked there too."""
 	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
-	current = (frappe.get_meta("Purchase Invoice").get_field("naming_series").options or "").split("\n")
-	missing = [series for series in invoice_series() if series and series not in current]
-	if missing:
-		make_property_setter("Purchase Invoice", "naming_series", "options", "\n".join([*current, *missing]), "Text", validate_fields_for_doctype=False)
+	for doctype in PURCHASE_DOCTYPES:
+		current = (frappe.get_meta(doctype).get_field("naming_series").options or "").split("\n")
+		counted = {_stem(option) for option in current if option}
+		missing = [series for series in invoice_series() if series and _stem(series) not in counted]
+		if missing:
+			make_property_setter(doctype, "naming_series", "options", "\n".join([*current, *missing]), "Text", validate_fields_for_doctype=False)
 
 
 def before_update_after_submit_purchase_invoice(doc, method=None):
