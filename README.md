@@ -146,14 +146,17 @@ and certificates, retention, payments and the controls around them.
 - Supplier Quotation Comparison compares the quotations of one request for quotation, approved or not, as the supplier is
   chosen from it: each line requested with each supplier's rate and amount in the company's currency, the lowest marked,
   then each quotation's totals and terms. It takes the place of ERPNext's report of that name (install.py points the
-  report at this app's module), so its links stay. Create > Supplier Evaluation starts the evaluation from it.
+  report at this app's module), so its links stay. Create > Supplier Evaluation starts the evaluation from it. Item
+  and Item Name stay in view as the suppliers' columns scroll.
 - Supplier Evaluation, one per request for quotation (Create on the request, or on the comparison): the quotations side by
   side, a supplier picked for each line with the lowest valid price picked to start with, or none. A price whose quotation has
-  expired cannot be picked. Each supplier chosen needs its reason. What a supplier quoted beyond the request, its transport
+  expired cannot be picked. Each supplier chosen needs its reason, picked from a list the Procurement Manager keeps
+  (Supplier Selection Reason), with details beside it. What a supplier quoted beyond the request, its transport
   say, comes with it while it supplies any line. The Procurement Officer sends it to the Procurement Manager, who approves
-  every choice at once; for an administration purchase the Administration Manager sends it to the General Manager.
+  every choice at once; for an administration purchase the Administration Manager sends it to the Finance Manager.
   Approval approves the chosen quotations and marks the lines chosen on them. Quotations no longer go for approval one
-  by one and need no justification of their own; a quotation must answer a request for quotation to be chosen.
+  by one and need no justification of their own; a quotation must answer a request for quotation to be chosen, and is
+  submitted only with the supplier's copy attached, scanned or as received.
 - Procurement Report, one per material request (View on the request, or made when an evaluation of its items is
   approved): every item on one page, with the supplier chosen, rate and amount in the company's currency, lead time,
   validity and where it stands: Not Sent for Quotation, Sent for Quotation, Quotations Received, Under Evaluation, No
@@ -166,28 +169,35 @@ and certificates, retention, payments and the controls around them.
   its reason, and it stops the requisition and order only if the setting Item Not in the Budget or Priced Above It says
   Stop. A price alone does not lengthen the approval route. The budget's cost of an item is all its lines with approved
   revisions, per stock unit; what an approved request has covered is not counted twice. None of it prints.
-- A Procurement Requisition is raised from the Procurement Report (Create on the report), for the items with a
+- A Procurement Requisition is raised from the material request or its Procurement Report (Create on either), for the items with a
   supplier chosen, whichever suppliers they are. Get Items From > Procurement Report adds other material
   requests, and Get Items From > Supplier Quotation adds quotations. It takes only lines chosen on an approved
   Supplier Evaluation, with what their suppliers quoted beyond the request, and the reasons fill its Basis of
   Supplier Selection. Each line keeps its source, its currency and, where it has one, its material
-  request; a quotation's line goes on one open requisition only. The payment terms and one required mode of payment are the requisition's, and it
-  prints on the business's requisition form with the way of paying ticked on every line. It shows each line
-  against what was requested and budgeted. Create > Purchase Order raises one order per supplier, carrying
-  the terms. An order with no approved requisition cannot go for approval (Muhick Settings can relax this).
+  request; a quotation's line goes on one open requisition only. Its payment terms and mode of payment are the defaults:
+  Suppliers and Payment Terms has a row per supplier (its lines, amount and terms), which follows the defaults until
+  given terms of its own. The delivery location is picked from Locations; an import names its incoterm and place, and
+  a delivery date sets when the orders require the goods. It prints on the business's requisition form with each
+  supplier's terms. It shows each line against what was requested and budgeted. Create > Purchase Order raises one
+  order per supplier, carrying its supplier's terms and numbered in the site's own series, LOC, or IMP for an import,
+  so the numbering goes on from the orders already raised. An order with no approved requisition cannot go for approval (Muhick Settings can relax this).
   Create > Cost Control Sheet opens the budget revision already filled with the project, items, cost codes
   and shortfall; approving the sheet raises the budget, and the requisition then passes its check.
 - An approved order is emailed to the supplier with the order attached. With no address on the order's
   contact or the supplier, or no outgoing email, the officer is told to print it. Muhick Settings can make
   it print only.
+- An order's Estimated Date of Arrival follows its Required By date, and then its consignment's planned arrival; the
+  goods received note shows it, and a supplier's Connections list its orders still to arrive, with when each is expected
+  and its consignment.
 - An administration purchase, where every request behind a document is the company's own need with no project
   (Request From Administration, or a department's request with no project; the request shows Administration
-  Purchase), takes its own route. The Finance Manager approves the request and the General Manager is told. The
-  Administration Manager issues the request for quotation, records the quotations and sends the Supplier
-  Evaluation to the General Manager, who decides it. The Procurement Officer raises the requisition, which goes to the Finance
-  Manager and then the General Manager whatever its value. The Administration Manager then issues the order,
-  any payment request and the goods received note with no further approval, and Finance is told of each
-  payment request, receipt and invoice.
+  Purchase), takes its own route, decided by the Finance Manager with no step for the General Manager, who is not
+  told of it. The Finance Manager approves the request. The Administration Manager issues the request for quotation,
+  records the quotations and sends the Supplier Evaluation to the Finance Manager, who decides it. The Procurement
+  Officer raises the requisition, which the Finance Manager alone approves whatever its value. The Administration
+  Manager then issues the order, any payment request and the goods received note with no further approval; the
+  Administration Manager and the Finance Manager are told of the order, and Finance of each payment request, receipt
+  and invoice. A goods received note may carry a new price, with the reason, and the invoice is matched at it.
 - An order says whether it is local or international, from its requisition. A payment term of Letter of
   Credit tells Finance to apply to the bank; Create > Letter of Credit on the order records it with the
   bank's other instruments, and the consignment reads it from there. The consignment holds the commercial
@@ -216,13 +226,24 @@ and certificates, retention, payments and the controls around them.
 - The plan names itself from its type and period, and has a bank account to pay from, which each line can
   change. Its amounts are in the company's currency; an account in that currency can pay anything, and one in
   another currency only what is owed in that currency. The position shows what each account pays under the
-  plan and what that leaves, in the account's own currency. A supplier on an
-  approved requisition can be scheduled with Get > Approved Requisitions: the advance, or the whole amount on
-  delivery. Raise Payments makes a draft Payment Entry from the line's account, against the approved order
-  or, until there is one, on account, for no more than is still owed; either way an advance stays on the supplier's own payable account. A line whose document was paid by other
+  plan and what that leaves, in the account's own currency. Each line names its project or cost centre before it is
+  paid and has a Comments column; the Projects section shows per project the funds held, allocated, not allocated,
+  on the plan, left after it and spent. A supplier on an approved requisition can be scheduled with Get > Approved
+  Requisitions, by its own terms: the advance, or the whole amount on delivery. Raise Payments makes a draft Payment
+  Entry from the line's account, against the approved order, for no more than is still owed; nothing is paid to a
+  supplier before its order or invoice, a subcontract advance apart, and an advance stays on the supplier's own
+  payable account. A line whose document was paid by other
   means is closed as not executed, and one that cannot be raised is reported without stopping the others; Get
   leaves out payment requests whose invoice or order is paid. Once submitted the payment is linked on the line and carried along: the
   requisition shows what was paid, its order counts it, and the invoice takes it up as an advance.
+- Payment requests are raised by project managers, the COO and the head of sales as well as Procurement and Finance,
+  a supplier's from its order or invoice. Payment Entry remarks are written by hand, the system's wording kept when
+  they are left empty. A supplier invoice is numbered in the site's own LOC or IMP series by its supplier's group
+  (under one named International), as Muhick Settings names them. Every Monday Finance hears, per bank account, of
+  the payments and journals not yet reconciled.
+- A bank facility is named by its bank and Facility Type, and its Fees tab shows the fees on its limit. A bid security
+  line has its From and To dates and its fees per quarter and in total at the facility's rate, and an instrument is
+  closed with remarks. Project Funds Statement shows when money is expected in and out.
 - A supplier is paid against their EFRIS invoice: a payment of an invoice is submitted only once the invoice carries the
   supplier's invoice number and date. Most suppliers issue it only when they are about to be paid, so both can be added
   to an invoice already booked, checked for a duplicate as on a new one; an invoice paid as it is booked needs them too.
@@ -374,7 +395,7 @@ and certificates, retention, payments and the controls around them.
 
 **Reports, dashboard and printing**
 
-- Thirty-eight reports: finance summary, cash forecast, finance exceptions, project health, milestone funds, budget cash plan, project accountability, project cost, portfolio, material consumption, phase
+- Thirty-nine reports: finance summary, cash forecast, finance exceptions, project health, milestone funds and its statement per milestone, budget cash plan, project accountability, project cost, portfolio, material consumption, phase
   plan, proposed against certified valuations, procurement plan, local and import procurement plans, subcontractor plan,
   retention, equipment history, subcontractor performance, pending approvals, three-way match exceptions, role
   permission matrix, procurement status, price trends, freight forwarder performance, bid register, bid margin
@@ -382,21 +403,27 @@ and certificates, retention, payments and the controls around them.
   utilisation, resource envelope, funds needed by project, project funds statement, resource allocation register, fuel
   consumption and vehicle maintenance.
 - Project Accountability takes one project requisition by requisition: what was budgeted and requisitioned, given and
-  spent, the balance and who owes it, a purchase's LPO, delivery and invoice side by side, and where each stands.
+  spent, the balance and who owes it, a purchase's LPO, delivery and invoice side by side, and where each stands. HR
+  expense claims for the project, on its header or a line, are listed beside the add-on's own. A comment entered from
+  the report goes on the document's timeline and shows beside its own remarks.
+- Project Material Consumption shows quantities to one decimal and, against each item, the requests that went over
+  budget or outside the current phase, with their justification.
 - Funds are told project by project from the postings on the bank and cash accounts, so they add up to what the banks
   hold. Resource Envelope shows each project's money, by account if wanted, Funds Needed by Project what each needs
   month by month against what it has, Project Funds Statement every movement of one project's money, and Resource
   Allocation Register what has moved between projects and is still to refund. A Resource Allocation is prepared by
-  Finance or the department in need and approved by the General Manager; when the project that owes is paid, or its
-  refund date passes, Finance is told.
-- A Resource Allocation names the bank account the money is in and the one it goes to, and shows what each project holds
-  in each bank. It cannot go for approval for more than the project holds in that bank. Its amount is in that bank's
+  Finance or the department in need, confirmed by the Finance Manager and approved by the General Manager (one the
+  Finance Manager prepares goes straight to the General Manager); when the project that owes is paid, or its refund
+  date passes, Finance is told.
+- A Resource Allocation may name the bank account the money is in and the one it goes to, and shows what each project
+  holds in each bank; with none named it draws on the pool of accounts named in Muhick Settings (every bank and cash
+  account when none are). It cannot go for approval for more than the project holds there. Its amount is in that bank's
   currency, with a rate where one is needed, and project figures stay in the company's currency. In the same bank the
   money only changes hands between the projects and nothing posts; to another bank, approval raises a draft internal
   transfer for Finance to complete, and the allocation reads Awaiting Transfer until they do. A refund works the same
   way back. Allocations made before this count in the projects' totals only, as their bank is not known.
-- Funds are allocated per milestone. A Milestone Allocation, prepared by Finance or the department and approved by the
-  General Manager, sets the money a project holds aside for its milestones (or for none in particular); from an incoming
+- Funds are allocated per milestone. A Milestone Allocation, prepared by Finance or the department, confirmed by the
+  Finance Manager and approved by the General Manager, sets the money a project holds aside for its milestones (or for none in particular); from an incoming
   payment, Create > Allocate to Milestones drafts one for the money received, and Finance is asked to when it arrives.
   Get Milestones suggests what to give each: first what milestones have committed beyond their allocation, then each in
   schedule order up to its budget. Only money the project holds and has not set aside can be allocated, and a line can
@@ -406,12 +433,19 @@ and certificates, retention, payments and the controls around them.
   money that will go out, taxes included; an order's lines go to the milestones of their requests, and what has no
   milestone draws on the allocation tied to none. A Resource Allocation lends only what the lending project has not set
   aside. Milestone Funds reports each project's cash, what is set aside and not yet allocated, and per milestone the
-  budget, allocated, committed, free to commit, paid and set aside.
+  budget, allocated, committed, free to commit, paid and set aside; Milestone Funds Statement takes one project
+  milestone by milestone, each allocation, commitment and payment with what is left free, and the Project Cost Report
+  shows a project's funds held, allocated to milestones and not yet allocated.
 - A project's Connections tab lists every document of the project in the order the work goes, from the bid to
   completion, and its Lifecycle section links the bid, quotation, handover, BOQ, budget and activity plan.
 - Every table in the desk with more columns than the page has room for scrolls sideways, with a bar always in sight
   and each column wide enough to read an amount in full.
 - A workspace with six number cards and two charts.
+- An Operations Dashboard, with its own icon, for the Head of Operations and whoever Muhick Settings names under
+  Dashboard Viewers (the General Manager too): projects running, in red, milestones overdue, material requests and
+  variation orders awaiting approval, approvals waiting on operations and site reports this week, each card opening its
+  list or report; the projects' health mix and their work done against time gone and budget spent; and the operations
+  reports. Those named hold a role kept to the list, which their role profiles do not take away.
 - A Finance Dashboard, with its own icon, for Finance and management: a section per department with live figures, each
   card opening the report or list its figure comes from. Finance: cash and bank, the lowest cash of the next thirteen
   weeks, the items needing action, receivable from clients, payable and overdue to suppliers, owed on orders not
@@ -444,6 +478,12 @@ and certificates, retention, payments and the controls around them.
   Red, Amber or Green with the reasons (spending more than 15 points ahead of the work, a loss forecast or a milestone
   short of funds is Red).
 - On the 10th of each month Finance hears what withholding tax and net VAT are due to URA by the 15th.
+- Muhick LPO, Muhick RFQ and Muhick Variation Order are their documents' default prints. The LPO is laid out as the
+  business's own: the supplier, the lines before VAT, sub-total, VAT and total, the amount in words with the payment
+  terms directly under it, the delivery terms (and incoterm on an import), who prepared, checked and approved it, and
+  the notes from the order's terms and conditions. The RFQ is addressed to the supplier it is sent to, with rate and
+  amount left blank and room for its terms, signature and stamp. The Variation Order gives the change in contract value
+  and the contract value before and after, for the company and the client to sign.
 - An "Approval Form" print format for each of the 23 documents that are submitted: the document,
   the record of who approved it and when, and signature boxes. Pick it in the print view, or make
   it the default for a document in Customize Form.
@@ -508,6 +548,14 @@ again: it only creates what is missing.
      see purchase prices on orders. It works on the whole document, not field by field.
    - Reminders: days of notice for bids, warranties and site reports. "Also Send Approval Alerts by
      SMS" needs an SMS gateway in SMS Settings and a mobile number on each user.
+   - Procurement and Payments: Allocation Accounts (the pool resource allocation draws on; empty is every bank and
+     cash account), and the Series for Local and International Purchases (LOC and IMP to start).
+   - Projects: Dashboard Viewers, who besides the Head of Operations and the General Manager see the Operations
+     Dashboard.
+   - Buying Settings: if "Maintain same rate throughout the purchase cycle" is on, set "Role allowed to override stop
+     action" to Administration Manager (or the action to Warn), so an administration goods received note can be priced
+     again. Stock Settings: the head-office store as the Default Warehouse. Company: Default Buying Terms, the notes
+     printed on the LPO.
 2. **Warehouses**: set Store Type on the central store, the transit warehouse and any quarantine store.
 3. **Users**: assign each user one of the "Muhick ..." role profiles.
 4. **Bank facilities**: enter each facility and its limit before recording instruments against it.
