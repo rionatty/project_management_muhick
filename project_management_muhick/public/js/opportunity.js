@@ -2,12 +2,13 @@
 // For license information, please see license.txt
 
 // the sheets of the estimate are shared with the project budget (muhick_common.bundle.js)
-const { taxes_of, tax_rates, rates_of, get_imported_goods, lines_of, esc, money, cell, company_currency } = muhick.sheets;
+const { taxes_of, tax_rates, rates_of, get_imported_goods, lines_of, esc, money, cell, company_currency, total_of, grid_table, heads } = muhick.sheets;
 
 frappe.ui.form.on("Opportunity", {
 	setup(frm) {
 		frm.set_query("milestone", "muhick_milestones", () => ({ filters: { disabled: 0 } }));
 		muhick.sheets.setup(frm);
+		setup_boq(frm);
 		// "Sales" stays only as ERPNext's fallback; the types of work are the business's own
 		frm.set_query("opportunity_type", () => ({ filters: { name: ["!=", "Sales"] } }));
 		// from a qualified lead or an existing customer, not from a prospect
@@ -87,7 +88,10 @@ frappe.ui.form.on("Opportunity", {
 });
 
 frappe.ui.form.on("Opportunity", {
-	render_estimate: muhick.sheets.render,
+	render_estimate(frm) {
+		muhick.sheets.render(frm);
+		render_boq(frm);
+	},
 	// a quotation goes out with the BOQ's prices, so they must be there; a throw here stops ERPNext's create_quotation
 	create_quotation(frm) {
 		const lines = frm.doc.items || [];
@@ -111,9 +115,157 @@ frappe.ui.form.on("Opportunity", {
 });
 
 frappe.ui.form.on("Opportunity Item", {
-	items_add: toggle_bid_price,
-	items_remove: toggle_bid_price,
+	items_add(frm, cdt, cdn) {
+		toggle_bid_price(frm);
+		const row = locals[cdt][cdn];
+		row.muhick_currency = row.muhick_currency || company_currency(frm);
+		row.muhick_exchange_rate = row.muhick_exchange_rate || 1;
+	},
+	items_remove(frm) {
+		toggle_bid_price(frm);
+		render_boq(frm);
+	},
+	qty: (frm, cdt, cdn) => boq_line(frm, cdt, cdn),
+	rate: (frm, cdt, cdn) => boq_line(frm, cdt, cdn, "rate"),
+	muhick_currency_rate: (frm, cdt, cdn) => boq_line(frm, cdt, cdn),
+	muhick_exchange_rate(frm, cdt, cdn) {
+		boq_line(frm, cdt, cdn);
+		share_boq_rate(frm, cdt, cdn);
+	},
+	// a line in another currency takes the rate the bid already uses for it, else the day's
+	muhick_currency(frm, cdt, cdn) {
+		const row = locals[cdt][cdn];
+		if (!row.muhick_currency || row.muhick_currency === company_currency(frm)) {
+			frappe.model.set_value(cdt, cdn, "muhick_exchange_rate", 1);
+			return;
+		}
+		const used = boq_rate_in_use(frm, row.muhick_currency, row);
+		if (used) {
+			frappe.model.set_value(cdt, cdn, "muhick_exchange_rate", used);
+			return;
+		}
+		frappe
+			.xcall("erpnext.setup.utils.get_exchange_rate", { from_currency: row.muhick_currency, to_currency: company_currency(frm) })
+			.then((rate) => rate && frappe.model.set_value(cdt, cdn, "muhick_exchange_rate", rate));
+	},
 });
+
+// ---------------------------------------------------------------- the BOQ
+// While the bid is prepared its BOQ follows the estimate on saving (estimate.sync_boq): a line per item of every tab,
+// its quantity from there. Each line has its own currency: its rate and amount in it, and in the bid's at the
+// exchange rate, which is the bid's one rate for that currency.
+const BOQ_COLUMNS = [
+	"item_code", "muhick_stage", "qty", "uom", "muhick_currency", "muhick_currency_rate", "muhick_currency_amount", "muhick_exchange_rate",
+	"rate", "amount",
+];
+
+function setup_boq(frm) {
+	const field = frm.get_field("items");
+	if (field && frm.get_field("muhick_boq_totals")) {
+		field.grid.editable_fields = BOQ_COLUMNS.map((fieldname) => ({ fieldname }));
+	}
+}
+
+const boq_exchange_rate = (frm, row) =>
+	row.muhick_currency && row.muhick_currency !== company_currency(frm) ? flt(row.muhick_exchange_rate) || 1 : 1;
+
+// the rate kept in the line's currency follows into the bid's; a rate typed in the bid's currency sets it
+function boq_line(frm, cdt, cdn, typed) {
+	const row = locals[cdt][cdn];
+	if (row.__converting) {
+		return;
+	}
+	const rate = boq_exchange_rate(frm, row);
+	const conversion = flt(frm.doc.conversion_rate) || 1;
+	const values = typed === "rate" ? { muhick_currency_rate: (flt(row.rate) * conversion) / rate } : { rate: (flt(row.muhick_currency_rate) * rate) / conversion };
+	values.muhick_currency_amount = flt(values.muhick_currency_rate ?? row.muhick_currency_rate) * flt(row.qty);
+	row.__converting = true;
+	frappe.model.set_value(cdt, cdn, values).then(() => {
+		row.__converting = false;
+		render_boq(frm);
+	});
+}
+
+function boq_rate_in_use(frm, currency, except) {
+	const line = [...muhick.cost_lines.rows(frm), ...(frm.doc.muhick_import_taxes || [])].find((r) => r.currency === currency && flt(r.exchange_rate));
+	if (line) {
+		return flt(line.exchange_rate);
+	}
+	const other = (frm.doc.items || []).find((r) => r !== except && r.muhick_currency === currency && flt(r.muhick_exchange_rate));
+	return other ? flt(other.muhick_exchange_rate) : 0;
+}
+
+// a rate changed on the BOQ is the bid's rate for that currency: the estimate's lines and the other BOQ lines take it
+function share_boq_rate(frm, cdt, cdn) {
+	const row = locals[cdt][cdn];
+	const rate = flt(row.muhick_exchange_rate);
+	if (!rate || !row.muhick_currency || row.muhick_currency === company_currency(frm)) {
+		return;
+	}
+	[...muhick.cost_lines.rows(frm), ...(frm.doc.muhick_import_taxes || [])]
+		.filter((r) => r.currency === row.muhick_currency && flt(r.exchange_rate) !== rate)
+		.forEach((r) => frappe.model.set_value(r.doctype, r.name, "exchange_rate", rate));
+	(frm.doc.items || [])
+		.filter((r) => r !== row && r.muhick_currency === row.muhick_currency && flt(r.muhick_exchange_rate) !== rate)
+		.forEach((r) => frappe.model.set_value(r.doctype, r.name, "muhick_exchange_rate", rate));
+}
+
+function render_boq(frm) {
+	const field = frm.fields_dict.muhick_boq_totals;
+	if (!field) {
+		return;
+	}
+	muhick.cost_lines.settings(frm).then((settings) => field.$wrapper.html(boq_totals(frm, settings)));
+}
+
+// under the BOQ, what it comes to: system by system in each currency its lines are in and in the bid's, the exchange
+// rates, the import taxes in its prices, then the bid price without VAT, the VAT and the bid price with it
+function boq_totals(frm, settings) {
+	const rows = frm.doc.items || [];
+	if (!rows.length) {
+		return "";
+	}
+	const company = company_currency(frm);
+	const bid = frm.doc.currency || company;
+	const currency_of_line = (r) => r.muhick_currency || company;
+	// a line from before lines had a currency is in the company's
+	const own = (r) => (r.muhick_currency ? flt(r.muhick_currency_amount) : flt(r.base_amount));
+	const currencies = [...new Set(rows.map(currency_of_line))].sort((a, b) => (a === company) - (b === company));
+	const stages = [...new Set(rows.map((r) => r.muhick_stage || ""))].sort((a, b) => !a - !b);
+	const line = (label, list, bold) =>
+		`<tr${bold ? ' class="bold"' : ""}><td>${label}</td>` +
+		currencies.map((c) => cell(money(list.filter((r) => currency_of_line(r) === c).reduce((sum, r) => sum + own(r), 0), c))).join("") +
+		cell(money(total_of(list, "amount"), bid), true) +
+		`</tr>`;
+	const body =
+		stages.map((stage) => line(esc(stage) || __("No stage"), rows.filter((r) => (r.muhick_stage || "") === stage))).join("") +
+		line(__("Total"), rows, true);
+	const head = heads([
+		[__("System / Stage")],
+		...currencies.map((c) => [__("Amount ({0})", [esc(c)]), true]),
+		[__("Bid Price ({0})", [esc(bid)]), true],
+	]);
+	const rates = [...new Map(rows.filter((r) => currency_of_line(r) !== company).map((r) => [r.muhick_currency, flt(r.muhick_exchange_rate)])).entries()];
+	const vat = flt(settings.vat_percent);
+	const price = flt(frm.doc.total);
+	const import_taxes = total_of(frm.doc.muhick_import_taxes || [], "cost");
+	const no_item = muhick.cost_lines.rows(frm).filter((r) => !r.item_code && !flt(r.contract_percent)).length;
+	const facts = [
+		...(rates.length ? [[__("Exchange Rates"), rates.map(([c, rate]) => `${esc(c)} 1 = ${format_currency(rate, company)}`).join("; ")]] : []),
+		...(import_taxes ? [[__("Insurance, Import Duty and Levy in the Prices ({0})", [esc(company)]), money(import_taxes, company)]] : []),
+		[__("Bid Price, without VAT"), money(price, bid)],
+		[__("VAT ({0}%)", [vat]), money((price * vat) / 100, bid)],
+		[`<b>${__("Bid Price, VAT included")}</b>`, `<b>${money(price * (1 + vat / 100), bid)}</b>`],
+		...(no_item ? [[__("Estimate Lines with No Item, Not on the BOQ"), no_item]] : []),
+	];
+	return (
+		`<h6 class="text-muted" style="margin-top: 12px">${__("Sub Totals")}</h6>` +
+		grid_table(head, body) +
+		`<table class="table table-condensed" style="width: auto"><tbody>` +
+		facts.map(([label, value]) => `<tr><td>${label}</td>${cell(value)}</tr>`).join("") +
+		`</tbody></table>`
+	);
+}
 
 frappe.ui.form.on("Opportunity Milestone Line", {
 	// a status chosen here is set by hand: it stays as set, reached on the day given
@@ -248,9 +400,6 @@ function setup_estimate(frm) {
 	if (!frm.perm[0].write) {
 		return;
 	}
-	const boq = frm.fields_dict.items.grid;
-	boq.clear_custom_buttons();
-	boq.add_custom_button(__("Get Lines from the Estimate"), () => get_estimate_lines(frm));
 	const group = __("Cost Estimate");
 	frm.add_custom_button(__("Upload from Excel"), () => muhick.cost_lines.upload(frm), group);
 	frm.add_custom_button(__("Download Excel"), () => muhick.cost_lines.download(frm), group);
@@ -266,61 +415,6 @@ function setup_estimate(frm) {
 	}
 }
 
-// the BOQ from the estimate's own tabs, chosen by the user: a line per item in each stage, the quantities of its estimate
-// lines added up, so Set Bid Price can price it from their cost
-function get_estimate_lines(frm) {
-	const sections = muhick.cost_lines.sections;
-	const tabs = Object.keys(sections).filter((table) => table !== "muhick_freight" && (frm.doc[table] || []).length);
-	if (!tabs.length) {
-		frappe.msgprint(__("The estimate has no lines yet."));
-		return;
-	}
-	frappe.prompt(
-		tabs.map((table) => ({
-			fieldname: table,
-			fieldtype: "Check",
-			label: `${__(sections[table])} (${frm.doc[table].length})`,
-			default: ["muhick_equipment", "muhick_materials"].includes(table) ? 1 : 0,
-		})),
-		(values) => add_estimate_lines(frm, tabs.filter((table) => values[table])),
-		__("Get Lines from the Estimate"),
-		__("Get Lines")
-	);
-}
-
-// lines already in the BOQ stay as they are; a line with no item, or priced as a share of the contract value, is left out
-function add_estimate_lines(frm, tables) {
-	const key = (stage, item) => `${stage || ""}|${item}`;
-	const present = new Set((frm.doc.items || []).map((r) => key(r.muhick_stage, r.item_code)));
-	const lines = lines_of(frm, tables).filter((r) => !flt(r.contract_percent));
-	const new_lines = new Map();
-	lines
-		.filter((r) => r.item_code && !present.has(key(r.stage, r.item_code)))
-		.forEach((r) => {
-			const line = `${key(r.stage, r.item_code)}|${r.uom || ""}`;
-			if (!new_lines.has(line)) {
-				new_lines.set(line, { item_code: r.item_code, description: r.description, uom: r.uom, muhick_stage: r.stage, qty: 0, rate: 0, amount: 0, base_rate: 0, base_amount: 0 });
-			}
-			new_lines.get(line).qty += flt(r.qty) * (cint(r.people) || 1);
-		});
-	new_lines.forEach((values) => frm.add_child("items", values));
-	const no_item = lines.filter((r) => !r.item_code).length;
-	const left_out = no_item ? __("{0} line(s) have no item yet and were left out: pick their items, then get the lines again.", [no_item]) : "";
-	if (!new_lines.size) {
-		frappe.msgprint(left_out || __("Every line is already in the BOQ."));
-		return;
-	}
-	frm.refresh_field("items");
-	toggle_bid_price(frm);
-	frm.dirty();
-	const added = __("{0} line(s) added to the BOQ. Save, then use Cost Estimate > Set Bid Price to price them.", [new_lines.size]);
-	if (left_out) {
-		frappe.msgprint(`${added}<br>${left_out}`);
-	} else {
-		frappe.show_alert({ message: added, indicator: "green" });
-	}
-}
-
 function get_boq_lines(frm) {
 	const present = new Set(muhick.cost_lines.rows(frm).map((r) => `${r.stage || ""}|${r.item_code || ""}`));
 	const items = (frm.doc.items || [])
@@ -333,7 +427,7 @@ function get_boq_lines(frm) {
 	frappe.xcall("project_management_muhick.muhick_projects.estimate.get_boq_lines", { opportunity: frm.doc.name, items }).then((rows) =>
 		muhick.cost_lines.add_rows(frm, rows).then(() =>
 			frappe.show_alert({
-				message: __("{0} line(s) added from the BOQ to Equipment and Installation Materials. Check their rates, then add labour, tools and administration.", [
+				message: __("{0} line(s) added from the BOQ to Equipment and Installation Materials. Check their rates, then add labour and administration.", [
 					rows.length,
 				]),
 				indicator: "green",

@@ -119,7 +119,6 @@ muhick.cost_lines = {
 		muhick_materials: "Installation Materials",
 		muhick_freight: "Taxes and Freight",
 		muhick_labour: "Labour",
-		muhick_tools: "Tools and Equipment",
 		muhick_preliminaries: "Preliminaries",
 		muhick_administrative: "Administrative",
 	},
@@ -128,7 +127,9 @@ muhick.cost_lines = {
 	},
 	table_of(section) {
 		const sections = muhick.cost_lines.sections;
-		return Object.keys(sections).find((field) => sections[field] === section) || "muhick_materials";
+		// tools and equipment are kept with the equipment
+		const named = section === "Tools and Equipment" ? "Equipment" : section;
+		return Object.keys(sections).find((field) => sections[field] === named) || "muhick_materials";
 	},
 	rows(frm) {
 		return muhick.cost_lines.tables().flatMap((field) => frm.doc[field] || []);
@@ -191,6 +192,10 @@ muhick.cost_lines = {
 		[...muhick.cost_lines.rows(frm), ...(frm.doc.muhick_import_taxes || [])]
 			.filter((r) => r !== row && r.currency === row.currency && flt(r.exchange_rate) !== flt(row.exchange_rate))
 			.forEach((r) => frappe.model.set_value(r.doctype, r.name, "exchange_rate", row.exchange_rate));
+		// and the bid's BOQ lines in that currency
+		(frm.doctype === "Opportunity" ? frm.doc.items || [] : [])
+			.filter((r) => r.muhick_currency === row.currency && flt(r.muhick_exchange_rate) !== flt(row.exchange_rate))
+			.forEach((r) => frappe.model.set_value(r.doctype, r.name, "muhick_exchange_rate", row.exchange_rate));
 	},
 	set_exchange_rate(frm, cdt, cdn) {
 		const row = locals[cdt][cdn];
@@ -397,7 +402,6 @@ const SHEET_COLUMNS = {
 	muhick_materials: GOODS_COLUMNS,
 	muhick_freight: ["item_code", "description", "stage", "supplier", "qty", "rate", "quoted_amount", "amount"],
 	muhick_labour: ["item_code", "description", "stage", "people", "qty", "uom", "rate", "quoted_amount", "amount"],
-	muhick_tools: ["item_code", "description", "stage", "uom", "qty", "rate", "quoted_amount", "amount", "supplier"],
 	muhick_preliminaries: OVERHEAD_COLUMNS,
 	muhick_administrative: OVERHEAD_COLUMNS,
 };
@@ -406,7 +410,6 @@ const SHEET_TOTALS = {
 	muhick_equipment_totals: ["muhick_equipment"],
 	muhick_materials_totals: ["muhick_materials"],
 	muhick_labour_totals: ["muhick_labour"],
-	muhick_tools_totals: ["muhick_tools"],
 	muhick_overheads_totals: ["muhick_preliminaries", "muhick_administrative"],
 };
 // goods made in the East African Community pay VAT only (the names of the country list)
@@ -600,7 +603,7 @@ function budget_summary(frm, settings) {
 		body += row(__("Freight and Clearing"), freight, { no: 2, supplier: distinct(freight.map((r) => r.supplier)) });
 	}
 	[
-		["D", __("Installation Costs"), [[__("Labour"), "muhick_labour"], [__("Tools and Equipment"), "muhick_tools"]]],
+		["D", __("Installation Costs"), [[__("Labour"), "muhick_labour"]]],
 		["E", __("Preliminaries and Administrative Costs"), [[__("Preliminaries"), "muhick_preliminaries"], [__("Administrative Costs"), "muhick_administrative"]]],
 	].forEach(([letter, label, parts]) => {
 		if (!parts.some(([, table]) => (frm.doc[table] || []).length)) {
@@ -678,7 +681,6 @@ function profitability(frm) {
 	]);
 	block(__("Installation Costs, without VAT"), [
 		[__("Labour"), total_of(frm.doc.muhick_labour || [], "amount")],
-		[__("Tools and Equipment"), total_of(frm.doc.muhick_tools || [], "amount")],
 	]);
 	block(__("Preliminaries and Administrative Costs"), [
 		[__("Preliminaries"), total_of(frm.doc.muhick_preliminaries || [], "amount")],
@@ -839,7 +841,10 @@ function get_imported_goods(frm) {
 	});
 }
 
-muhick.sheets = { setup: setup_sheets, render: render_estimate, taxes_of, tax_rates, rates_of, get_imported_goods, lines_of, esc, money, cell, company_currency };
+muhick.sheets = {
+	setup: setup_sheets, render: render_estimate, taxes_of, tax_rates, rates_of, get_imported_goods, lines_of, esc, money, cell,
+	company_currency, total_of, grid_table, heads,
+};
 
 // run a whitelisted method of the open document, then reload it
 muhick.run = function (frm, method, args) {

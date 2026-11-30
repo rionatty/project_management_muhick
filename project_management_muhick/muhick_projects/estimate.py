@@ -4,7 +4,7 @@
 """A bid's cost estimate, and the project budget it becomes.
 
 The estimate is built on the opportunity sheet by sheet, as the business's budget workbook: a table for
-each of Equipment, Installation Materials, Freight and Clearing, Labour, Tools and Equipment,
+each of Equipment (tools and equipment with it), Installation Materials, Freight and Clearing, Labour,
 Preliminaries and Administrative, with the very lines of a project budget (Project Budget Line), and
 the tax computation of the imported goods (Import Tax Line). Each line has a stage from the shared
 milestone list (the system or phase it is for), an item or a description, its supplier and brand, its
@@ -44,7 +44,7 @@ DEFAULTS = {"vat_percent": 18, "import_insurance_percent": 1.5, "import_duty_per
 # and overheads), else its section's own; only codes the business has and uses are taken
 SECTION_CODES = {
 	"Equipment": "MAT-500", "Installation Materials": "MAT-100", "Taxes and Freight": "MAT-600", "Labour": "WRK-150",
-	"Tools and Equipment": "WRK-300", "Preliminaries": "ADM-100", "Administrative": "ADM-900",
+	"Preliminaries": "ADM-100", "Administrative": "ADM-900",
 }
 DESCRIPTION_CODES = (
 	(r"sub[ -]?contract", "WRK-200"), (r"casual|food", "WRK-100"), (r"\bcommissions?\b", "ADM-500"),
@@ -55,7 +55,7 @@ DESCRIPTION_CODES = (
 # budget workbook, and their tax computation
 ESTIMATE_TABLES = {
 	"muhick_equipment": "Equipment", "muhick_materials": "Installation Materials", "muhick_freight": "Taxes and Freight",
-	"muhick_labour": "Labour", "muhick_tools": "Tools and Equipment", "muhick_preliminaries": "Preliminaries",
+	"muhick_labour": "Labour", "muhick_preliminaries": "Preliminaries",
 	"muhick_administrative": "Administrative",
 }
 TAX_TABLE = "muhick_import_taxes"
@@ -279,8 +279,8 @@ def get_boq_lines(opportunity: str, items) -> list:
 
 def boq_rows(bid, items) -> list:
 	"""Lines for BOQ items: the item at the lowest valid supplier quotation for the bid, or else at its last
-	purchase price, with its brand and cost code, in the section its cost code gives (equipment for MAT-500,
-	else installation materials)."""
+	purchase price, with its brand and cost code, in the section its cost code gives (equipment for MAT-500 and the
+	tools of WRK-300, else installation materials)."""
 	company_currency = frappe.get_cached_value("Company", bid.company, "default_currency")
 	quotes = boq_quotes(bid.name)
 	rows = []
@@ -291,7 +291,7 @@ def boq_rows(bid, items) -> list:
 		uom = uom or info.stock_uom
 		section = calc.section_of_cost_code(info.muhick_cost_code) if info.muhick_cost_code else None
 		row = {
-			"section": section if section in ("Equipment", "Tools and Equipment") else "Installation Materials",
+			"section": section if section == "Equipment" else "Installation Materials",
 			"stage": stage, "item_code": item_code, "description": info.item_name, "uom": uom, "qty": flt(qty) or 1,
 			"brand": info.brand, "cost_code": info.muhick_cost_code, "people": 1, "exchange_rate": 1,
 		}
@@ -368,6 +368,8 @@ def set_bid_price(opportunity: str, margin_percent: float, apply: int = 0) -> di
 	for item, amount in zip(boq, amounts):
 		if amount is not None:
 			item.rate = amount / flt(item.qty) / rate
+			# and in the line's own currency, which it keeps (see set_boq_amounts)
+			item.muhick_currency_rate = amount / flt(item.qty) / (flt(item.get("muhick_exchange_rate")) or 1)
 	if not boq:
 		doc.opportunity_amount = price / rate
 	doc.save()
@@ -398,6 +400,119 @@ def estimated_rates(bid) -> dict:
 	boq = bid.get("items") or []
 	own = calc.boq_line_costs([(i.item_code, i.get("muhick_stage"), flt(i.qty), flt(i.base_amount)) for i in boq], costs)
 	return {(i.item_code, i.get("muhick_stage")): cost / flt(i.qty) for i, cost in zip(boq, own) if cost and flt(i.qty)}
+
+
+# ------------------------------------------------------------------ the BOQ, from the estimate
+# while the bid is prepared (until it is submitted), its BOQ follows the estimate
+BOQ_FOLLOWS = ("", "Qualified", "In Preparation")
+
+
+def boq_follows_estimate(doc) -> bool:
+	return doc.get("status") == "Open" and (doc.get("sales_stage") or "") in BOQ_FOLLOWS and bool(
+		estimate_lines(doc) or doc.get(TAX_TABLE)
+	)
+
+
+def currency_rates(doc) -> dict:
+	"""{currency: its exchange rate to the company's} as the estimate's lines and tax computation have it."""
+	company_currency = frappe.get_cached_value("Company", doc.company, "default_currency")
+	rates = {}
+	for row in [*estimate_lines(doc), *(doc.get(TAX_TABLE) or [])]:
+		if row.currency and row.currency != company_currency and flt(row.exchange_rate):
+			rates.setdefault(row.currency, flt(row.exchange_rate))
+	return rates
+
+
+def boq_from_estimate(doc) -> list:
+	"""What the estimate puts in the BOQ, in its order: a line per stage, item, unit and currency of every table (tools
+	with the equipment, freight, labour and overheads included), its quantity the lines' (people x qty) added up, at the
+	currency's exchange rate, and its cost in the company's currency without VAT, an imported good's insurance, duty
+	and levy included. A line with no item, or priced as a share of the contract value, is not on the BOQ."""
+	company_currency = frappe.get_cached_value("Company", doc.company, "default_currency")
+	rates = currency_rates(doc)
+	wanted = {}
+	for line in estimate_lines(doc):
+		if not line.item_code or flt(line.contract_percent):
+			continue
+		currency = line.currency or company_currency
+		key = (line.stage or "", line.item_code, line.uom or "", currency)
+		entry = wanted.setdefault(
+			key,
+			frappe._dict(
+				stage=line.stage, item_code=line.item_code, uom=line.uom, currency=currency, description=line.description,
+				exchange_rate=1.0 if currency == company_currency else rates.get(currency) or 1.0, qty=0.0, cost=0.0,
+			),
+		)
+		entry.qty += flt(line.qty) * (cint(line.people) or 1)
+		entry.cost += flt(line.amount)
+	for good in doc.get(TAX_TABLE) or []:
+		entry = next((e for e in wanted.values() if e.item_code == good.item_code and (e.stage or "") == (good.stage or "")), None)
+		if entry:
+			entry.cost += flt(good.cost)
+	return [entry for entry in wanted.values() if entry.qty > 0]
+
+
+def sync_boq(doc):
+	"""The BOQ follows the estimate: a line for each of boq_from_estimate, its quantity and exchange rate kept up to
+	date and its price kept; a new line starts at its cost, until Set Bid Price prices the BOQ. A line that came from the
+	estimate and is no longer in it goes; a line typed on the BOQ stays."""
+	company_currency = frappe.get_cached_value("Company", doc.company, "default_currency")
+	rows = list(doc.get("items") or [])
+
+	def key(row, currency=True):
+		own = (row.get("muhick_stage") or "", row.item_code, row.uom or "")
+		return (*own, row.get("muhick_currency") or company_currency) if currency else own
+
+	kept = set()
+	for entry in boq_from_estimate(doc):
+		wanted = (entry.stage or "", entry.item_code, entry.uom or "", entry.currency)
+		# a line of its own, else one made before lines had a currency
+		row = next((r for r in rows if id(r) not in kept and key(r) == wanted), None) or next(
+			(r for r in rows if id(r) not in kept and not r.get("muhick_currency") and key(r, False) == wanted[:3]), None
+		)
+		if row is None:
+			unit_cost = entry.cost / entry.qty
+			row = doc.append(
+				"items",
+				{
+					"item_code": entry.item_code, "item_name": frappe.get_cached_value("Item", entry.item_code, "item_name"),
+					"description": entry.description, "uom": entry.uom, "muhick_stage": entry.stage,
+					"muhick_currency_rate": unit_cost / entry.exchange_rate,
+				},
+			)
+		row.update({"qty": entry.qty, "muhick_currency": entry.currency, "muhick_exchange_rate": entry.exchange_rate, "muhick_from_estimate": 1})
+		kept.add(id(row))
+	doc.set("items", [row for row in doc.get("items") if id(row) in kept or not row.get("muhick_from_estimate")])
+	for idx, row in enumerate(doc.items, start=1):
+		row.idx = idx
+
+
+def set_boq_amounts(doc):
+	"""Each BOQ line in its own currency and in the bid's. A line keeps its rate in its own currency and converts at its
+	exchange rate, the estimate's for that currency; a rate typed in the bid's currency sets it. Then the BOQ's totals,
+	which make the bid price."""
+	company_currency = frappe.get_cached_value("Company", doc.company, "default_currency")
+	conversion = flt(doc.conversion_rate) or 1
+	rates = currency_rates(doc)
+	before = doc.get_doc_before_save()
+	old = {row.name: row for row in (before.get("items") or []) if row.name} if before else {}
+	total = base_total = 0.0
+	for row in doc.get("items") or []:
+		currency = row.get("muhick_currency") or company_currency
+		exchange_rate = 1.0 if currency == company_currency else rates.get(currency) or flt(row.get("muhick_exchange_rate")) or 1.0
+		row.update({"muhick_currency": currency, "muhick_exchange_rate": exchange_rate})
+		was = old.get(row.name) if row.name else None
+		typed = was is not None and flt(was.rate) != flt(row.rate) and flt(was.get("muhick_currency_rate")) == flt(row.get("muhick_currency_rate"))
+		if typed or not flt(row.get("muhick_currency_rate")):
+			row.muhick_currency_rate = flt(row.rate) * conversion / exchange_rate
+		row.rate = flt(row.muhick_currency_rate) * exchange_rate / conversion
+		row.amount = flt(row.rate) * flt(row.qty)
+		row.base_rate = flt(row.rate) * conversion
+		row.base_amount = flt(row.amount) * conversion
+		row.muhick_currency_amount = flt(row.muhick_currency_rate) * flt(row.qty)
+		total += row.amount
+		base_total += row.base_amount
+	doc.total, doc.base_total = total, base_total
 
 
 # ------------------------------------------------------------------ from the estimate to the budget
@@ -621,7 +736,7 @@ def bid_budget(doc) -> dict:
 		]
 		blocks.append({"letter": "C", "title": _("Taxes and Freight"), "items": items, "total": None})
 	for letter, title, parts in (
-		("D", _("Installation Costs"), (("muhick_labour", _("Labour")), ("muhick_tools", _("Tools and Equipment")))),
+		("D", _("Installation Costs"), (("muhick_labour", _("Labour")),)),
 		("E", _("Preliminaries and Administrative Costs"), (("muhick_preliminaries", _("Preliminaries")), ("muhick_administrative", _("Administrative Costs")))),
 	):
 		if any(doc.get(field) for field, _name in parts):
@@ -633,7 +748,7 @@ def bid_budget(doc) -> dict:
 		(_("Installation Equipment, without VAT"), [(i["name"], i["amount"]) for b in blocks if b["letter"] == "A" for i in b["items"]]),
 		(_("Installation Materials, without VAT"), [(i["name"], i["amount"]) for b in blocks if b["letter"] == "B" for i in b["items"]]),
 		(_("Taxes and Freight"), [(_("Insurance, Import Duty and Levy"), import_cost), (_("Freight and Clearing"), amount_of("muhick_freight"))]),
-		(_("Installation Costs, without VAT"), [(_("Labour"), amount_of("muhick_labour")), (_("Tools and Equipment"), amount_of("muhick_tools"))]),
+		(_("Installation Costs, without VAT"), [(_("Labour"), amount_of("muhick_labour"))]),
 		(
 			_("Preliminaries and Administrative Costs"),
 			[(_("Preliminaries"), amount_of("muhick_preliminaries")), (_("Administrative Costs"), amount_of("muhick_administrative"))],
@@ -689,7 +804,8 @@ SECTION_NAMES = {
 	"taxesandfreight": "Taxes and Freight", "taxes": "Taxes and Freight", "taxcomputation": "Taxes and Freight",
 	"taxcomputations": "Taxes and Freight", "importcosts": "Taxes and Freight", "freightandclearing": "Taxes and Freight",
 	"labour": "Labour", "labor": "Labour", "labourrequirement": "Labour", "labourrequirements": "Labour",
-	"toolsandequipment": "Tools and Equipment", "toolsequipment": "Tools and Equipment", "tools": "Tools and Equipment",
+	# tools and equipment are kept with the equipment
+	"toolsandequipment": "Equipment", "toolsequipment": "Equipment", "tools": "Equipment",
 	"preliminaries": "Preliminaries",
 	"administrative": "Administrative", "administrativecosts": "Administrative", "admin": "Administrative",
 }

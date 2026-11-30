@@ -183,13 +183,13 @@ def price_boq(boq, costs, price) -> list:
 
 # the sections of a cost estimate and budget, in the order of the business's budget sheets
 COST_SECTIONS = (
-	"Equipment", "Installation Materials", "Taxes and Freight", "Labour", "Tools and Equipment", "Preliminaries", "Administrative",
+	"Equipment", "Installation Materials", "Taxes and Freight", "Labour", "Preliminaries", "Administrative",
 )
 
 
 def section_of_cost_code(cost_code, budget_section=None) -> str | None:
 	"""The section a line falls in when none is given, from its cost code: MAT-500 equipment, MAT-600 taxes
-	and freight, other MAT codes installation materials, WRK-300 tools, other WRK codes labour, ADM-100 and
+	and freight, other MAT codes installation materials, WRK-300 tools (with the equipment), other WRK codes labour, ADM-100 and
 	ADM-300 preliminaries, other ADM codes administrative; any other code by its budget section."""
 	code = str(cost_code or "").upper()
 	if code.startswith("MAT-500"):
@@ -197,7 +197,7 @@ def section_of_cost_code(cost_code, budget_section=None) -> str | None:
 	if code.startswith("MAT-600"):
 		return "Taxes and Freight"
 	if code.startswith("WRK-300"):
-		return "Tools and Equipment"
+		return "Equipment"
 	if code.startswith(("ADM-100", "ADM-300")):
 		return "Preliminaries"
 	by_prefix = {"MAT": "Installation Materials", "WRK": "Labour", "ADM": "Administrative"}.get(code[:3])
@@ -208,7 +208,7 @@ def section_of_cost_code(cost_code, budget_section=None) -> str | None:
 def rate_includes_vat_by_default(section, foreign_currency) -> int:
 	"""Local quotations for equipment, materials and tools include VAT; imports, labour and overheads do
 	not (as the business's budget sheets have it)."""
-	return 1 if section in ("Equipment", "Installation Materials", "Tools and Equipment") and not foreign_currency else 0
+	return 1 if section in ("Equipment", "Installation Materials") and not foreign_currency else 0
 
 
 def still_needed(plan, unscheduled, paid, current) -> dict:

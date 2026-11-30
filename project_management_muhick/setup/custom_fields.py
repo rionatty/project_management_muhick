@@ -29,7 +29,7 @@ COST_CODE = dict(fieldname="muhick_cost_code", label="Cost Code", fieldtype="Lin
 # the opportunity's tables of cost estimate lines, one per sheet of the budget workbook, and the tax computation
 ESTIMATE_LINES = dict(fieldtype="Table", options="Project Budget Line")
 ESTIMATE_TABLES = [
-	"muhick_equipment", "muhick_materials", "muhick_import_taxes", "muhick_freight", "muhick_labour", "muhick_tools",
+	"muhick_equipment", "muhick_materials", "muhick_import_taxes", "muhick_freight", "muhick_labour",
 	"muhick_preliminaries", "muhick_administrative",
 ]
 
@@ -320,7 +320,21 @@ CUSTOM_FIELDS = {
 			dict(fieldname="muhick_allocation_refund", label="Resource Allocation Refund", fieldtype="Data", hidden=1, no_copy=1),
 		],
 	),
-	"Opportunity Item": [dict(STAGE, in_list_view=1, columns=2)],
+	# a BOQ line keeps the currency it is quoted in: its rate and amount in it, converted to the bid's at the exchange
+	# rate the estimate has for that currency; one from the estimate takes its item, unit and quantity from there
+	"Opportunity Item": [
+		dict(STAGE, in_list_view=1, columns=2, read_only_depends_on="eval:doc.muhick_from_estimate"),
+		*_chain(
+			"base_amount",
+			[
+				dict(fieldname="muhick_currency", label="Currency", fieldtype="Link", options="Currency", read_only_depends_on="eval:doc.muhick_from_estimate"),
+				dict(fieldname="muhick_currency_rate", label="Rate (Line Currency)", fieldtype="Currency", options="muhick_currency"),
+				_ro("muhick_currency_amount", "Amount (Line Currency)", "Currency", options="muhick_currency"),
+				dict(fieldname="muhick_exchange_rate", label="Exchange Rate", fieldtype="Float", default="1", precision="9"),
+				dict(fieldname="muhick_from_estimate", label="From the Estimate", fieldtype="Check", hidden=1, read_only=1, no_copy=1),
+			],
+		),
+	],
 	"Quotation Item": [dict(STAGE)],
 	"Sales Order Item": [dict(STAGE)],
 	"Journal Entry": [
@@ -469,9 +483,13 @@ CUSTOM_FIELDS = {
 	+ _chain(
 		"total",
 		[
+			# under the BOQ, what it comes to in each currency and in the bid's, the exchange rates and the taxes
+			_sec("muhick_boq_totals_section"),
+			dict(fieldname="muhick_boq_totals", label="BOQ Totals", fieldtype="HTML"),
+			# tools and equipment are kept with the equipment
 			dict(fieldname="muhick_equipment_tab", fieldtype="Tab Break", label="Equipment"),
 			dict(
-				ESTIMATE_LINES, fieldname="muhick_equipment", label="Equipment",
+				ESTIMATE_LINES, fieldname="muhick_equipment", label="Equipment and Tools",
 			),
 			dict(fieldname="muhick_equipment_totals", label="Equipment Totals", fieldtype="HTML"),
 			dict(fieldname="muhick_materials_tab", fieldtype="Tab Break", label="Installation Materials"),
@@ -491,11 +509,6 @@ CUSTOM_FIELDS = {
 			dict(
 				ESTIMATE_LINES, fieldname="muhick_labour", label="Labour Requirements"			),
 			dict(fieldname="muhick_labour_totals", label="Labour Totals", fieldtype="HTML"),
-			dict(fieldname="muhick_tools_tab", fieldtype="Tab Break", label="Tools & Equipment"),
-			dict(
-				ESTIMATE_LINES, fieldname="muhick_tools", label="Tools and Equipment",
-			),
-			dict(fieldname="muhick_tools_totals", label="Tools and Equipment Totals", fieldtype="HTML"),
 			dict(fieldname="muhick_overheads_tab", fieldtype="Tab Break", label="Administrative"),
 			dict(
 				ESTIMATE_LINES, fieldname="muhick_preliminaries", label="Preliminaries",
@@ -574,11 +587,11 @@ OPPORTUNITY_ORDER = [
 	"muhick_outcome_notes",
 	"contact_info",
 	"items_section", "items", "section_break_32", "base_total", "column_break_33", "total",
+	"muhick_boq_totals_section", "muhick_boq_totals",
 	"muhick_equipment_tab", "muhick_equipment", "muhick_equipment_totals",
 	"muhick_materials_tab", "muhick_materials", "muhick_materials_totals",
 	"muhick_taxes_tab", "muhick_import_taxes", "muhick_freight", "muhick_taxes_totals",
 	"muhick_labour_tab", "muhick_labour", "muhick_labour_totals",
-	"muhick_tools_tab", "muhick_tools", "muhick_tools_totals",
 	"muhick_overheads_tab", "muhick_preliminaries", "muhick_administrative", "muhick_overheads_totals",
 	"muhick_summary_tab", "muhick_budget_summary", "muhick_profitability_tab", "muhick_profitability",
 	"activities_tab", "open_activities_html", "all_activities_section", "all_activities_html",
@@ -674,6 +687,9 @@ PROPERTY_SETTERS = (
 	("Opportunity", "items", "description", "", "Text"),
 	("Opportunity", "opportunity_amount", "description", "", "Text"),
 	("Opportunity Item", "item_code", "reqd", "1", "Check"),
+	("Opportunity Item", "item_code", "read_only_depends_on", "eval:doc.muhick_from_estimate", "Code"),
+	("Opportunity Item", "uom", "read_only_depends_on", "eval:doc.muhick_from_estimate", "Code"),
+	("Opportunity Item", "qty", "read_only_depends_on", "eval:doc.muhick_from_estimate", "Code"),
 	("Opportunity Item", "item_code", "columns", "3", "Int"),
 	("Opportunity Item", "qty", "columns", "1", "Int"),
 	("Opportunity Item", "rate", "columns", "2", "Int"),

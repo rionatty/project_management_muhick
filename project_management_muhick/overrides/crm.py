@@ -78,6 +78,13 @@ def validate_opportunity(doc, method=None):
 		doc.opportunity_amount = flt(doc.total)
 		doc.base_opportunity_amount = flt(doc.total) * flt(doc.conversion_rate or 1)
 	set_estimate(doc)
+	# while the bid is prepared its BOQ follows the estimate; each line in its own currency and in the bid's
+	if estimate.boq_follows_estimate(doc):
+		estimate.sync_boq(doc)
+	if doc.get("items"):
+		estimate.set_boq_amounts(doc)
+		doc.opportunity_amount = flt(doc.total)
+		doc.base_opportunity_amount = flt(doc.base_total)
 	price, cost = flt(doc.opportunity_amount), flt(doc.get("muhick_estimated_cost"))
 	doc.set("muhick_margin_percent", (price - cost) / price * 100 if price and cost else 0)
 	kinds = requirement_kinds(doc.get("muhick_financial_requirements"))

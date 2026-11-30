@@ -3,8 +3,8 @@
 
 """Project budget, built and controlled inside the ERP by cost code.
 
-A budget is laid out as the bid's cost estimate, with the same tables under the same names: Equipment,
-Installation Materials, the tax computation with Freight and Clearing, Labour, Tools and Equipment,
+A budget is laid out as the bid's cost estimate, with the same tables under the same names: Equipment (tools
+and equipment with it), Installation Materials, the tax computation with Freight and Clearing, Labour,
 Preliminaries and Administrative. A budget starts from all the won bid has, whether made at handover or
 started by hand (once its project is picked), and one can be prepared in Excel and uploaded; the Project
 Manager adjusts it before sending it for approval.

@@ -36,7 +36,7 @@ NOT_PROJECT_COST = ("Depreciation Entry", "Asset Disposal", "Exchange Rate Reval
 # the stock add-on's link from the charge invoices it makes to their landed cost voucher, where that app is installed
 LANDED_COST_REFERENCE = "custom_landed_cost_voucher_reference"
 # the budget's sections that hold what is requested from procurement
-GOODS_SECTIONS = ("Equipment", "Installation Materials", "Tools and Equipment")
+GOODS_SECTIONS = ("Equipment", "Installation Materials")
 RANK = {"Not Applicable": 0, "Within Budget": 1, "Exceeds Budget": 2, "Not Budgeted": 3}
 SAME_PRICE = 0.005
 

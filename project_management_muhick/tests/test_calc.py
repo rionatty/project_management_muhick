@@ -110,7 +110,7 @@ class TestCostLines(unittest.TestCase):
 		self.assertEqual(calc.section_of_cost_code("MAT-100"), "Installation Materials")
 		self.assertEqual(calc.section_of_cost_code("MAT-600"), "Taxes and Freight")
 		self.assertEqual(calc.section_of_cost_code("WRK-150"), "Labour")
-		self.assertEqual(calc.section_of_cost_code("WRK-300"), "Tools and Equipment")
+		self.assertEqual(calc.section_of_cost_code("WRK-300"), "Equipment")
 		self.assertEqual(calc.section_of_cost_code("ADM-300"), "Preliminaries")
 		self.assertEqual(calc.section_of_cost_code("ADM-500"), "Administrative")
 		self.assertEqual(calc.section_of_cost_code("FIRE-01", "Materials"), "Installation Materials")
