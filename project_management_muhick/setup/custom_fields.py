@@ -501,11 +501,11 @@ CUSTOM_FIELDS = {
 			dict(
 				fieldname="muhick_import_taxes", label="Import Taxes", fieldtype="Table", options="Import Tax Line",
 			),
+			# the VAT inside the local prices, worked out from the lines
+			dict(fieldname="muhick_local_taxes", label="Local Taxes", fieldtype="Table", options="Local Tax Line"),
 			dict(
 				ESTIMATE_LINES, fieldname="muhick_freight", label="Freight and Clearing",
 			),
-			# the VAT inside the local prices, worked out from the lines
-			dict(fieldname="muhick_local_taxes", label="Local Taxes", fieldtype="Table", options="Local Tax Line", read_only=1),
 			dict(fieldname="muhick_taxes_totals", label="Taxes and Freight Totals", fieldtype="HTML"),
 			dict(fieldname="muhick_labour_tab", fieldtype="Tab Break", label="Labour"),
 			dict(
@@ -592,7 +592,7 @@ OPPORTUNITY_ORDER = [
 	"muhick_boq_totals_section", "muhick_boq_totals",
 	"muhick_equipment_tab", "muhick_equipment", "muhick_equipment_totals",
 	"muhick_materials_tab", "muhick_materials", "muhick_materials_totals",
-	"muhick_taxes_tab", "muhick_import_taxes", "muhick_freight", "muhick_local_taxes", "muhick_taxes_totals",
+	"muhick_taxes_tab", "muhick_import_taxes", "muhick_local_taxes", "muhick_freight", "muhick_taxes_totals",
 	"muhick_labour_tab", "muhick_labour", "muhick_labour_totals",
 	"muhick_overheads_tab", "muhick_preliminaries", "muhick_administrative", "muhick_overheads_totals",
 	"muhick_summary_tab", "muhick_budget_summary", "muhick_profitability_tab", "muhick_profitability",

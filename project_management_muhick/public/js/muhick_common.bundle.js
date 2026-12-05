@@ -353,6 +353,10 @@ muhick.cost_lines = {
 	},
 };
 
+// local quotations for goods include VAT, as the business's budget sheets have them; imported ones do not
+const VAT_INCLUSIVE_TABLES = ["muhick_equipment", "muhick_materials"];
+const vat_inclusive = (frm, row) => (VAT_INCLUSIVE_TABLES.includes(row.parentfield) && !muhick.cost_lines.foreign(frm, row) ? 1 : 0);
+
 frappe.ui.form.on("Project Budget Line", {
 	...Object.fromEntries(
 		["qty", "rate", "people", "rate_includes_vat", "vat_percent", "contract_percent"].map((field) => [
@@ -366,7 +370,12 @@ frappe.ui.form.on("Project Budget Line", {
 	},
 	currency(frm, cdt, cdn) {
 		muhick.cost_lines.set_exchange_rate(frm, cdt, cdn);
-		muhick.cost_lines.set_amount(frm, cdt, cdn);
+		const row = locals[cdt][cdn];
+		if (VAT_INCLUSIVE_TABLES.includes(row.parentfield) && cint(row.rate_includes_vat) !== vat_inclusive(frm, row)) {
+			frappe.model.set_value(cdt, cdn, "rate_includes_vat", vat_inclusive(frm, row)); // which sets the amount
+		} else {
+			muhick.cost_lines.set_amount(frm, cdt, cdn);
+		}
 	},
 	// an item that pays no VAT is not quoted with it
 	item_code(frm, cdt, cdn) {
@@ -376,11 +385,19 @@ frappe.ui.form.on("Project Budget Line", {
 			}
 		});
 	},
-	// a new line is in the company's currency until another is chosen, so its amounts show in it
+	// a new line is in the company's currency until another is chosen, so its amounts show in it; a local good's price
+	// includes VAT
 	...Object.fromEntries(
 		Object.keys(muhick.cost_lines.sections).map((table) => [
 			`${table}_add`,
-			(frm, cdt, cdn) => locals[cdt][cdn].currency || frappe.model.set_value(cdt, cdn, "currency", erpnext.get_currency(frm.doc.company)),
+			(frm, cdt, cdn) => {
+				const row = locals[cdt][cdn];
+				const values = row.currency ? {} : { currency: erpnext.get_currency(frm.doc.company) };
+				if (VAT_INCLUSIVE_TABLES.includes(table) && !row.rate_includes_vat) {
+					values.rate_includes_vat = 1;
+				}
+				return Object.keys(values).length ? frappe.model.set_value(cdt, cdn, values) : null;
+			},
 		])
 	),
 	...Object.fromEntries(
@@ -395,7 +412,7 @@ frappe.ui.form.on("Project Budget Line", {
 // same tables under the same names: a tab per sheet, each table with the columns of its sheet (widths as set on
 // Project Budget Line), every line's item or service picked from the item master, its sub totals by system under
 // it, the tax computation, and the Budget Summary and Profitability tabs.
-const GOODS_COLUMNS = ["item_code", "description", "stage", "brand", "uom", "qty", "rate", "quoted_amount", "supplier"];
+const GOODS_COLUMNS = ["item_code", "description", "stage", "brand", "uom", "qty", "rate", "rate_includes_vat", "quoted_amount", "supplier"];
 const OVERHEAD_COLUMNS = ["item_code", "description", "uom", "qty", "rate", "contract_percent", "quoted_amount", "supplier", "stage"];
 const SHEET_COLUMNS = {
 	muhick_equipment: GOODS_COLUMNS,
@@ -419,6 +436,11 @@ const TAX_AMOUNTS = ["value", "insurance", "customs_value", "duty", "vat", "levy
 function setup_sheets(frm) {
 	if (frm.get_field("muhick_import_taxes")) {
 		frm.set_query("item_code", "muhick_import_taxes", () => ({ filters: { disabled: 0 } }));
+	}
+	// worked out from the lines on saving: in sight even with no rows, none added or taken off here
+	if (frm.get_field("muhick_local_taxes")) {
+		frm.set_df_property("muhick_local_taxes", "cannot_add_rows", true);
+		frm.set_df_property("muhick_local_taxes", "cannot_delete_rows", true);
 	}
 	Object.entries(SHEET_COLUMNS).forEach(([table, columns]) => {
 		const field = frm.get_field(table);
@@ -564,7 +586,7 @@ function tax_totals(frm) {
 		html +
 		title(__("Tax Summary ({0})", [esc(company)])) +
 		`<table class="table table-condensed" style="width: auto"><tbody>` +
-		rows.map(([label, value, strong]) => `<tr><td>${label}</td>${cell(strong ? bold(money(value, company)) : money(value, company))}</tr>`).join("") +
+		rows.map(([label, value, strong]) => `<tr><td>${label}</td>${cell(strong ? bold(format_currency(flt(value), company)) : format_currency(flt(value), company))}</tr>`).join("") +
 		`</tbody></table>`
 	);
 }

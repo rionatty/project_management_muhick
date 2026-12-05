@@ -25,8 +25,8 @@
   "muhick_materials_totals",
   "muhick_taxes_tab",
   "muhick_import_taxes",
-  "muhick_freight",
   "muhick_local_taxes",
+  "muhick_freight",
   "muhick_taxes_totals",
   "muhick_labour_tab",
   "muhick_labour",
@@ -194,17 +194,16 @@
    "options": "Import Tax Line"
   },
   {
+   "fieldname": "muhick_local_taxes",
+   "fieldtype": "Table",
+   "label": "Local Taxes",
+   "options": "Local Tax Line"
+  },
+  {
    "fieldname": "muhick_freight",
    "fieldtype": "Table",
    "label": "Freight and Clearing",
    "options": "Project Budget Line"
-  },
-  {
-   "fieldname": "muhick_local_taxes",
-   "fieldtype": "Table",
-   "label": "Local Taxes",
-   "options": "Local Tax Line",
-   "read_only": 1
   },
   {
    "fieldname": "muhick_taxes_totals",
@@ -439,7 +438,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-05 10:00:00.000000",
+ "modified": "2026-12-05 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Project Budget",
