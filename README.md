@@ -39,16 +39,21 @@ and certificates, retention, payments and the controls around them.
   supplier, brand and cost code, its amount as quoted in its currency and its amount
   in the company's currency without VAT (people x qty x rate at the line's exchange rate, a rate
   quoted with VAT taken without it, or a share of the contract value).
-- The tax computation of the imported goods, as the Taxes sheet: each good's total, insurance,
+- The Taxes tab follows the estimate. Import Taxes, as the Taxes sheet: a row for each imported good of Equipment and
+  Installation Materials (marked International, or priced in another currency unless marked Local), kept to its line
+  on every save, with each good's total, insurance,
   customs value (C.I), import duty (ID), VAT, infrastructure levy (IL) and total tax, at its own
   rates (goods from the East African Community pay VAT only), with the freight and clearing lines,
   the total with freight (CFR) and what the imports cost the budget (insurance, duty, levy and
   freight; the VAT is claimed back). A good starts at the usual rates in Muhick Settings, or at those
   of the Item Tax Template on its item or item group, the one valid that day: a template line gives
   its own rate or marks the tax Not Applicable, and the settings name the account of each tax. A rate
-  can still be changed on the row, and Apply Current Rates puts today's on an open bid. A line quoted
-  with VAT keeps the VAT rate it was worked out at, so a later change of the rate leaves old bids as
-  they are.
+  can still be changed on the row, with the origin and the shipment, and stays; Apply Current Rates puts today's on
+  an open bid. A row typed by hand stays. Local Taxes: every tab's local lines whose prices include VAT, the VAT
+  worked out of the price (18 of every 118 at 18%), with and without VAT, read only. The tab ends with the import
+  taxes and the local VAT in each currency, and a summary in the company's currency: duty, levy, import VAT, local
+  VAT, the total taxes of both, the VAT claimed back and what the imports cost. A line quoted with VAT keeps the VAT
+  rate it was worked out at, so a later change of the rate leaves old bids as they are.
 - Pricing the bid: Set Bid Price (under Cost Estimate) takes a target margin and works out the price as
   the cost divided by one less the margin, counting lines priced as a share of the contract value. It
   sets the BOQ's rates without VAT so the BOQ comes to that price, each line by its own cost in the
@@ -62,8 +67,7 @@ and certificates, retention, payments and the controls around them.
   shipment and taxes of the imported ones, then taxes and freight, installation costs and overheads,
   the grand total, contract value, project cost and profit) and the Profitability tab (the contract
   value less each part without VAT, the margin and its percentage). The actions are under Cost
-  Estimate at the top: lines from the BOQ, prices from the bid's supplier quotations, the imported
-  goods into the tax computation, and Excel.
+  Estimate at the top: lines from the BOQ, prices from the bid's supplier quotations, and Excel.
 - Estimates and budgets prepared in Excel: Download Excel gives a sheet per section and the Tax
   Computation sheet, with the amounts worked out and lists to pick stages, cost codes, currencies,
   procurement types, countries and shipment from. Upload from Excel (.xlsx, .xls or .csv) also reads
@@ -75,7 +79,8 @@ and certificates, retention, payments and the controls around them.
   good by good with its rates. Every row is checked
   first: with any mistake nothing changes and each one is listed by sheet and row.
 - A project budget laid out like the bid's estimate, tab for tab: Equipment, Installation Materials,
-  Taxes (the tax computation with Freight and Clearing), Labour and Administrative (tools with the equipment),
+  Taxes (Import Taxes, Freight and Clearing and Local Taxes, following the lines), Labour and Administrative (tools
+  with the equipment),
   each with its sub totals, then Budget Summary (with each section against the stages), Profitability
   and Budget Position (the cost codes and totals). A budget starts from all its bid has: the estimate's
   lines tab by tab and its tax computation (or, with no estimate, the BOQ's items at what they cost), the
