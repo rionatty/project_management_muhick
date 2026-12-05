@@ -828,14 +828,16 @@ def bid_budget(doc) -> dict:
 			part([], cost=import_cost, name=_("Insurance, Import Duty and Levy")),
 			part(freight, name=_("Freight and Clearing"), supplier=joined(r.supplier for r in freight)),
 		]
-		blocks.append({"letter": "C", "title": _("Taxes and Freight"), "items": items, "total": None})
+		total = part(freight, cost=import_cost, name=_("Total Cost of {0}").format(_("Taxes and Freight")))
+		blocks.append({"letter": "C", "title": _("Taxes and Freight"), "items": items, "total": total})
 	for letter, title, parts in (
 		("D", _("Installation Costs"), (("muhick_labour", _("Labour")),)),
 		("E", _("Preliminaries and Administrative Costs"), (("muhick_preliminaries", _("Preliminaries")), ("muhick_administrative", _("Administrative Costs")))),
 	):
 		if any(doc.get(field) for field, _name in parts):
 			items = [part(doc.get(field) or [], name=name) for field, name in parts]
-			blocks.append({"letter": letter, "title": title, "items": items, "total": None})
+			rows = [row for field, _name in parts for row in doc.get(field) or []]
+			blocks.append({"letter": letter, "title": title, "items": items, "total": part(rows, name=_("Total Cost of {0}").format(title))})
 
 	profitability = []
 	for title, items in (
@@ -853,19 +855,50 @@ def bid_budget(doc) -> dict:
 			profitability.append({"title": title, "items": shown, "total": sum(amount for _name, amount in shown)})
 	cost = sum(flt(line.amount) for line in lines) + import_cost
 	contract = flt(doc.opportunity_amount) * (flt(doc.conversion_rate) or 1)
+	vat_rate = flt(setting("vat_percent", DEFAULTS["vat_percent"]))
+	grand_total = sum(flt(line.quoted_amount) * rate(line) for line in lines) + sum((flt(g.insurance) + flt(g.total_tax)) * rate(g) for g in goods)
+	# each figure in the company's currency and in every other currency of the estimate, or of the bid, at the rate
+	# used; the bid's price in its own currency is the bid's, not converted back
 	rates = {}
-	for line in lines:
-		if currency(line) != company_currency:
-			rates.setdefault(currency(line), flt(line.exchange_rate))
+	for row in [*lines, *goods]:
+		if currency(row) != company_currency and flt(row.exchange_rate):
+			rates.setdefault(currency(row), flt(row.exchange_rate))
+	bid_currency = doc.get("currency")
+	if bid_currency and bid_currency != company_currency:
+		rates.setdefault(bid_currency, flt(doc.conversion_rate) or 1)
+
+	def in_other(amount, c, r, bid=None, margin=False):
+		own = flt(doc.opportunity_amount) if c == bid_currency else None
+		if margin:
+			# its contract value less its cost, so each column adds up
+			return (own if own is not None else contract / r) - cost / r
+		return own * bid if bid and own is not None else amount / r
+
+	def figure(label, amount, bold=False, bid=None, margin=False):
+		values = [amount] + [in_other(amount, c, r, bid, margin) for c, r in rates.items()]
+		return {"label": label, "values": values, "bold": bold}
+
+	position = [
+		figure(_("Grand Total, VAT and import taxes included"), grand_total),
+		figure(_("Contract Value, VAT included"), contract * (1 + vat_rate / 100), bid=1 + vat_rate / 100),
+		figure(_("Contract Value, without VAT"), contract, bid=1),
+		figure(_("Total Project Cost, without VAT"), cost, bold=True),
+	] + ([figure(_("Profit Margin"), contract - cost, bold=True, margin=True)] if contract else [])
 	return {
 		"currency": company_currency,
 		"currencies": currencies,
 		"blocks": blocks,
-		"grand_total": sum(flt(line.quoted_amount) * rate(line) for line in lines)
-		+ sum((flt(g.insurance) + flt(g.total_tax)) * rate(g) for g in goods),
+		# every section together, each currency as quoted (the lines in USD added up in USD), the taxes and without VAT
+		"grand": part(lines, cost=import_cost, name=_("Grand Total"), taxes=taxes(goods)),
+		"grand_total": grand_total,
 		"rates": rates,
+		# a bid priced at another rate than the estimate's says so, as its margin then differs from currency to currency
+		"bid_rate": flt(doc.conversion_rate) if bid_currency in rates and flt(doc.conversion_rate) != rates[bid_currency] else None,
+		"bid_currency": bid_currency,
+		"position": position,
+		"position_currencies": [company_currency, *rates],
 		"contract": contract,
-		"contract_with_vat": contract * (1 + flt(setting("vat_percent", DEFAULTS["vat_percent"])) / 100),
+		"contract_with_vat": contract * (1 + vat_rate / 100),
 		"cost": cost,
 		"margin": contract - cost,
 		"margin_percent": calc.margin_percent(contract, cost),

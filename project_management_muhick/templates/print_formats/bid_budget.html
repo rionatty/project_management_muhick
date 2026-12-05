@@ -84,23 +84,40 @@
 			</tr>
 			{% endif %}
 			{% endfor %}
+			<tr class="total">
+				<td></td>
+				<td colspan="4">{{ b.grand.name }}</td>
+				{% for value in b.grand.quoted %}<td class="num">{{ money(value, b.currencies[loop.index0]) }}</td>{% endfor %}
+				<td class="num">{{ money(b.grand.taxes) }}</td>
+				<td class="num">{{ money(b.grand.amount) }}</td>
+			</tr>
 		</tbody>
 	</table>
 
+	{#- each figure in the company's currency and in the other currencies of the estimate or bid, at the rate used -#}
 	<table class="position">
-		<tr><td>{{ _("Grand Total, VAT and import taxes included") }}</td><td class="num">{{ money(b.grand_total) }}</td></tr>
+		<tr>
+			<td></td>
+			{% for currency in b.position_currencies %}
+			<td class="num"><b>{{ _("Amount ({0})").format(currency) if loop.first else _("Equivalent ({0})").format(currency) }}</b></td>
+			{% endfor %}
+		</tr>
+		{% for figure in b.position %}
+		<tr>
+			<td>{% if figure.bold %}<b>{{ figure.label }}</b>{% else %}{{ figure.label }}{% endif %}</td>
+			{% for value in figure["values"] %}
+			<td class="num">{% if figure.bold %}<b>{% endif %}{{ frappe.utils.fmt_money(value, currency=b.position_currencies[loop.index0]) }}{% if figure.bold %}</b>{% endif %}</td>
+			{% endfor %}
+		</tr>
+		{% endfor %}
+		{% if b.contract %}
+		<tr><td><b>{{ _("% Profit") }}</b></td><td class="num" colspan="{{ b.position_currencies | length }}"><b>{{ frappe.utils.flt(b.margin_percent, 1) }}%</b></td></tr>
+		{% endif %}
 		{% if b.rates %}
 		<tr>
 			<td>{{ _("Exchange rates used") }}</td>
-			<td class="num">{% for currency, rate in b.rates.items() %}{{ currency }} 1 = {{ money(rate) }}{% if not loop.last %}; {% endif %}{% endfor %}</td>
+			<td class="num" colspan="{{ b.position_currencies | length }}">{% for currency, rate in b.rates.items() %}{{ currency }} 1 = {{ money(rate) }}{% if not loop.last %}; {% endif %}{% endfor %}{% if b.bid_rate %}; {{ _("Bid Price at {0} 1 = {1}").format(b.bid_currency, money(b.bid_rate)) }}{% endif %}</td>
 		</tr>
-		{% endif %}
-		<tr><td>{{ _("Contract Value, VAT included") }}</td><td class="num">{{ money(b.contract_with_vat) }}</td></tr>
-		<tr><td>{{ _("Contract Value, without VAT") }}</td><td class="num">{{ money(b.contract) }}</td></tr>
-		<tr><td><b>{{ _("Total Project Cost, without VAT") }}</b></td><td class="num"><b>{{ money(b.cost) }}</b></td></tr>
-		{% if b.contract %}
-		<tr><td><b>{{ _("Profit Margin") }}</b></td><td class="num"><b>{{ frappe.utils.fmt_money(b.margin, currency=b.currency) }}</b></td></tr>
-		<tr><td><b>{{ _("% Profit") }}</b></td><td class="num"><b>{{ frappe.utils.flt(b.margin_percent, 1) }}%</b></td></tr>
 		{% endif %}
 	</table>
 
