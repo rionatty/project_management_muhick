@@ -59,6 +59,12 @@ ESTIMATE_TABLES = {
 	"muhick_administrative": "Administrative",
 }
 TAX_TABLE = "muhick_import_taxes"
+# the VAT inside the local prices, line by line (see set_local_taxes)
+LOCAL_TAX_TABLE = "muhick_local_taxes"
+# the tables whose goods can be imported: services, and the freight itself, pay no import duty
+GOODS_TABLES = ("muhick_equipment", "muhick_materials")
+# goods made in the East African Community pay VAT only (the names of the country list)
+EAC = ("Burundi", "Congo, The Democratic Republic of the", "Kenya", "Rwanda", "Somalia", "South Sudan", "Tanzania", "Uganda")
 TAX_FIELDS = (
 	"stage", "item_code", "description", "supplier", "country_of_origin", "mode_of_shipment", "qty", "uom", "rate", "currency",
 	"exchange_rate", "insurance_percent", "duty_percent", "vat_percent", "levy_percent",
@@ -141,6 +147,94 @@ def set_import_taxes(doc, rows) -> float:
 		row.update({field: taxes[field] for field in ("insurance", "customs_value", "duty", "vat", "levy", "total_tax")})
 		row.cost = taxes["cost"] * flt(row.exchange_rate)
 		total += row.cost
+	return total
+
+
+def is_imported(line, company_currency) -> bool:
+	"""A line bought abroad: marked International, or priced in another currency unless marked Local."""
+	if line.get("procurement_type") == "International":
+		return True
+	return bool(line.get("currency") and line.currency != company_currency and line.get("procurement_type") != "Local")
+
+
+def starting_rates(item_code, company) -> dict:
+	"""An imported good's first rates and origin: its item's rates (else the usual ones) and its item's country of
+	origin; goods made in the East African Community pay VAT only."""
+	rates = item_tax_rates(item_code, company) if item_code else usual_tax_rates()
+	country = frappe.get_cached_value("Item", item_code, "country_of_origin") if item_code else None
+	if country in EAC:
+		rates.update(duty_percent=0, levy_percent=0)
+	return {**rates, "country_of_origin": country}
+
+
+def sync_import_taxes(doc):
+	"""The tax computation follows the estimate: a row for each imported good of Equipment and Installation Materials,
+	its item, quantity, price and currency kept to its line's. What is set on a row stays: the origin, the shipment and
+	the rates; a new row starts at starting_rates. A row from a line no longer imported, or gone, goes; a row typed on the
+	table stays. A row from before rows were tied to their lines, or copied from the bid, is taken up by stage and item."""
+	company_currency = frappe.get_cached_value("Company", doc.company, "default_currency") if doc.get("company") else None
+	goods = [
+		line
+		for table in GOODS_TABLES
+		for line in doc.get(table) or []
+		if is_imported(line, company_currency) and not flt(line.contract_percent) and (line.item_code or line.description)
+		# a line in another currency with no exchange rate yet waits: the line itself is asked for it
+		and not (line.currency and line.currency != company_currency and not flt(line.exchange_rate))
+	]
+	rows = list(doc.get(TAX_TABLE) or [])
+	tied = {row.source_line: row for row in rows if row.get("source_line")}
+	untied = [row for row in rows if not row.get("source_line")]
+
+	def same(row, line):
+		if (row.get("stage") or "") != (line.stage or ""):
+			return False
+		if line.item_code:
+			return row.get("item_code") == line.item_code
+		return (row.get("description") or "").strip().lower() == (line.description or "").strip().lower()
+
+	kept = set()
+	for line in goods:
+		row = tied.get(line.name) or next((r for r in untied if id(r) not in kept and same(r, line)), None)
+		if row is None:
+			row = doc.append(TAX_TABLE, starting_rates(line.item_code, doc.get("company")))
+		row.update(
+			{
+				"source_line": line.name, "stage": line.stage, "item_code": line.item_code, "description": line.description,
+				"supplier": line.supplier, "uom": line.uom, "qty": flt(line.qty) * (cint(line.people) or 1), "rate": flt(line.rate),
+				"currency": line.currency or company_currency, "exchange_rate": flt(line.exchange_rate),
+			}
+		)
+		kept.add(id(row))
+	doc.set(TAX_TABLE, [row for row in doc.get(TAX_TABLE) or [] if id(row) in kept or not row.get("source_line")])
+	for idx, row in enumerate(doc.get(TAX_TABLE) or [], start=1):
+		row.idx = idx
+
+
+def set_local_taxes(doc) -> float:
+	"""The VAT inside the estimate's local prices, line by line from every tab: a line bought locally whose price includes
+	VAT (as local quotations do) carries it at the line's VAT rate, worked out of the price, not added to it: VAT =
+	amount x rate / (100 + rate), 18 of every 118 at 18%. The table is worked out, never typed, after set_amounts. Returns
+	the VAT in the company's currency, which is claimed back, so not a cost."""
+	company_currency = frappe.get_cached_value("Company", doc.company, "default_currency") if doc.get("company") else None
+	rows, total = [], 0.0
+	for table, section in ESTIMATE_TABLES.items():
+		for line in doc.get(table) or []:
+			percent = flt(line.vat_percent)
+			if not line.rate_includes_vat or not percent or flt(line.contract_percent) or is_imported(line, company_currency):
+				continue
+			amount = flt(line.quoted_amount)
+			vat = amount * percent / (100 + percent)
+			exchange_rate = flt(line.exchange_rate) or 1
+			rows.append(
+				{
+					"section": section, "stage": line.stage, "item_code": line.item_code, "description": line.description,
+					"supplier": line.supplier, "qty": flt(line.qty) * (cint(line.people) or 1), "uom": line.uom,
+					"rate": flt(line.rate), "currency": line.currency or company_currency, "exchange_rate": exchange_rate,
+					"amount": amount, "vat_percent": percent, "vat": vat, "net_amount": amount - vat,
+				}
+			)
+			total += vat * exchange_rate
+	doc.set(LOCAL_TAX_TABLE, rows)
 	return total
 
 

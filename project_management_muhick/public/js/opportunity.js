@@ -2,7 +2,7 @@
 // For license information, please see license.txt
 
 // the sheets of the estimate are shared with the project budget (muhick_common.bundle.js)
-const { taxes_of, tax_rates, rates_of, get_imported_goods, lines_of, esc, money, cell, company_currency, total_of, grid_table, heads } = muhick.sheets;
+const { taxes_of, tax_rates, rates_of, lines_of, esc, money, cell, company_currency, total_of, grid_table, heads } = muhick.sheets;
 
 frappe.ui.form.on("Opportunity", {
 	setup(frm) {
@@ -408,7 +408,6 @@ function setup_estimate(frm) {
 	}
 	frm.add_custom_button(__("Get Lines from the BOQ"), () => get_boq_lines(frm), group);
 	frm.add_custom_button(__("Get Supplier Prices"), () => get_supplier_prices(frm), group);
-	frm.add_custom_button(__("Get Imported Goods"), () => get_imported_goods(frm), group);
 	if (frm.doc.status === "Open" && ["Qualified", "In Preparation"].includes(frm.doc.sales_stage)) {
 		frm.add_custom_button(__("Apply Current Rates"), () => apply_current_rates(frm), group);
 		frm.add_custom_button(__("Set Bid Price"), () => set_bid_price(frm), group);

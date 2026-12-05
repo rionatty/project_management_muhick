@@ -41,8 +41,10 @@ class ProjectBudget(Document):
 		if not self.prepared_by:
 			self.prepared_by = frappe.session.user
 		self.check_single_budget()
-		goods = self.get(estimate.TAX_TABLE) or []
 		lines = estimate.estimate_lines(self)
+		# the Taxes tab follows the lines, as on the bid
+		estimate.sync_import_taxes(self)
+		goods = self.get(estimate.TAX_TABLE) or []
 		if not lines and not goods:
 			frappe.throw(_("A budget needs at least one line."))
 		estimate.set_import_taxes(self, goods)
@@ -54,6 +56,7 @@ class ProjectBudget(Document):
 		self.check_cost_codes(lines)
 		self.contract_value = budget_engine.revised_contract_value(self.project)
 		estimate.set_amounts(self, lines, self.contract_value)
+		estimate.set_local_taxes(self)
 		self.build_cost_code_summary(lines)
 		self.set_totals()
 

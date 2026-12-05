@@ -498,46 +498,73 @@ function sheet_totals(frm, tables) {
 	return `<h6 class="text-muted" style="margin-top: 12px">${__("Sub Totals")}</h6>` + grid_table(head, body);
 }
 
-// under the tax computation and the freight, what they come to: the totals of the Taxes sheet in each currency with
-// the freight (CFR), then what the imports cost the budget
+// at the end of the Taxes tab: the import taxes in each currency with the freight (CFR), the VAT inside the local
+// prices in each currency, then the taxes of both and what the imports cost the budget, in the company's currency
 function tax_totals(frm) {
 	const goods = frm.doc.muhick_import_taxes || [];
 	const freight = frm.doc.muhick_freight || [];
-	if (!goods.length && !freight.length) {
+	const local = frm.doc.muhick_local_taxes || [];
+	if (!goods.length && !freight.length && !local.length) {
 		return "";
 	}
 	const company = company_currency(frm);
-	const body = [...new Set([...goods, ...freight].map((r) => currency_of(frm, r)))]
-		.map((currency) => {
-			const carried = in_currency(frm, freight, currency, "quoted_amount");
-			return (
-				`<tr><td>${esc(currency)}</td>` +
-				TAX_AMOUNTS.map((key) => cell(money(in_currency(frm, goods, currency, key), currency))).join("") +
-				cell(money(carried, currency)) +
-				cell(money(in_currency(frm, goods, currency, "value") + carried, currency), true) +
-				`</tr>`
-			);
-		})
-		.join("");
-	const head = heads([
-		[__("Totals")], [__("Total"), true], [__("Insurance"), true], [__("C.I"), true], [__("ID"), true], [__("VAT"), true], [__("IL"), true],
-		[__("Total Tax"), true], [__("Freight"), true], [__("With Freight (CFR)"), true],
-	]);
-	const taxes_cost = total_of(goods, "cost");
-	const freight_cost = total_of(freight, "amount");
-	const vat = goods.reduce((sum, r) => sum + flt(r.vat) * (currency_of(frm, r) === company ? 1 : flt(r.exchange_rate) || 1), 0);
-	const rows = [
-		[__("Insurance, Import Duty and Levy ({0})", [esc(company)]), money(taxes_cost, company)],
-		[__("Freight and Clearing, without VAT ({0})", [esc(company)]), money(freight_cost, company)],
-		[`<b>${__("Cost of the Imports to the Budget ({0})", [esc(company)])}</b>`, `<b>${money(taxes_cost + freight_cost, company)}</b>`],
-	];
-	if (vat) {
-		rows.push([__("Import VAT, claimed back so not a cost ({0})", [esc(company)]), money(vat, company)]);
+	const in_company = (rows, key) => rows.reduce((sum, r) => sum + flt(r[key]) * (currency_of(frm, r) === company ? 1 : flt(r.exchange_rate) || 1), 0);
+	const title = (text) => `<h6 class="text-muted" style="margin-top: 12px">${text}</h6>`;
+	let html = "";
+	if (goods.length || freight.length) {
+		const body = [...new Set([...goods, ...freight].map((r) => currency_of(frm, r)))]
+			.map((currency) => {
+				const carried = in_currency(frm, freight, currency, "quoted_amount");
+				return (
+					`<tr><td>${esc(currency)}</td>` +
+					TAX_AMOUNTS.map((key) => cell(money(in_currency(frm, goods, currency, key), currency))).join("") +
+					cell(money(carried, currency)) +
+					cell(money(in_currency(frm, goods, currency, "value") + carried, currency), true) +
+					`</tr>`
+				);
+			})
+			.join("");
+		const head = heads([
+			[__("Totals")], [__("Total"), true], [__("Insurance"), true], [__("C.I"), true], [__("ID"), true], [__("VAT"), true], [__("IL"), true],
+			[__("Total Tax"), true], [__("Freight"), true], [__("With Freight (CFR)"), true],
+		]);
+		html += title(__("Import Taxes")) + grid_table(head, body);
 	}
+	if (local.length) {
+		const body = [...new Set(local.map((r) => currency_of(frm, r)))]
+			.map(
+				(currency) =>
+					`<tr><td>${esc(currency)}</td>` +
+					["amount", "vat", "net_amount"].map((key) => cell(money(in_currency(frm, local, currency, key), currency), key === "vat")).join("") +
+					`</tr>`
+			)
+			.join("");
+		html += title(__("Local Taxes")) + grid_table(heads([[__("Totals")], [__("Amount with VAT"), true], [__("VAT"), true], [__("Without VAT"), true]]), body);
+	}
+	const duty = in_company(goods, "duty");
+	const levy = in_company(goods, "levy");
+	const import_vat = in_company(goods, "vat");
+	const local_vat = in_company(local, "vat");
+	const insurance = in_company(goods, "insurance");
+	const freight_cost = total_of(freight, "amount");
+	const bold = (text) => `<b>${text}</b>`;
+	const rows = [
+		[__("Import Duty"), duty],
+		[__("Infrastructure Levy"), levy],
+		[__("VAT on Imports"), import_vat],
+		[bold(__("Total Import Taxes")), duty + levy + import_vat, true],
+		[__("VAT in Local Prices"), local_vat],
+		[bold(__("Total Taxes, Import and Local")), duty + levy + import_vat + local_vat, true],
+		[__("VAT Claimed Back, Import and Local"), import_vat + local_vat],
+		[__("Insurance of the Imported Goods"), insurance],
+		[__("Freight and Clearing, without VAT"), freight_cost],
+		[bold(__("Cost of the Imports to the Budget")), insurance + duty + levy + freight_cost, true],
+	];
 	return (
-		grid_table(head, body) +
-		`<table class="table table-condensed" style="width: auto; margin-top: 8px"><tbody>` +
-		rows.map(([label, value]) => `<tr><td>${label}</td>${cell(value)}</tr>`).join("") +
+		html +
+		title(__("Tax Summary ({0})", [esc(company)])) +
+		`<table class="table table-condensed" style="width: auto"><tbody>` +
+		rows.map(([label, value, strong]) => `<tr><td>${label}</td>${cell(strong ? bold(money(value, company)) : money(value, company))}</tr>`).join("") +
 		`</tbody></table>`
 	);
 }
@@ -807,42 +834,8 @@ function stage_matrix(frm) {
 	return grid_table(heads([[__("Section")], ...stages.map((stage) => [esc(stage) || __("No stage"), true]), [__("Total"), true]]), body);
 }
 
-// the tax computation's goods from the equipment and materials bought abroad (marked International, or priced
-// in another currency) that are not in it yet, at the usual rates
-function get_imported_goods(frm) {
-	const key = (r) => `${r.stage || ""}|${(r.description || "").trim().toLowerCase()}`;
-	const present = new Set((frm.doc.muhick_import_taxes || []).map(key));
-	const lines = lines_of(frm, ["muhick_equipment", "muhick_materials"]).filter(
-		(r) => (r.procurement_type === "International" || muhick.cost_lines.foreign(frm, r)) && !present.has(key(r))
-	);
-	if (!lines.length) {
-		frappe.msgprint(
-			__("Every imported line is in the tax computation already. Lines count as imported when their Procurement Type is International or they are priced in another currency.")
-		);
-		return;
-	}
-	tax_rates(frm, lines.map((r) => r.item_code)).then((rates) => {
-		lines.forEach((r) => {
-			const country = rates.countries[r.item_code];
-			const row = frm.add_child("muhick_import_taxes", {
-				stage: r.stage, item_code: r.item_code, description: r.description, supplier: r.supplier, qty: r.qty, uom: r.uom, rate: r.rate,
-				currency: r.currency || company_currency(frm), exchange_rate: r.exchange_rate, country_of_origin: country,
-				...rates_of(rates, r.item_code, country),
-			});
-			Object.assign(row, taxes_of(frm, row));
-		});
-		frm.refresh_field("muhick_import_taxes");
-		frm.dirty();
-		frm.trigger("render_estimate");
-		frappe.show_alert({
-			message: __("{0} imported good(s) added to the tax computation. Check the country of origin of each: goods from the East African Community pay VAT only.", [lines.length]),
-			indicator: "green",
-		});
-	});
-}
-
 muhick.sheets = {
-	setup: setup_sheets, render: render_estimate, taxes_of, tax_rates, rates_of, get_imported_goods, lines_of, esc, money, cell,
+	setup: setup_sheets, render: render_estimate, taxes_of, tax_rates, rates_of, lines_of, esc, money, cell,
 	company_currency, total_of, grid_table, heads,
 };
 

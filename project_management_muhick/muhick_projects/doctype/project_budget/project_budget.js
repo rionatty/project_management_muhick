@@ -31,9 +31,6 @@ frappe.ui.form.on("Project Budget", {
 			frm.add_custom_button(__("Get Lines from the Bid Estimate"), () => get_lines(frm, "estimate"), group);
 			frm.add_custom_button(__("Get Items from Activity Plan"), () => get_lines(frm, "plan"), group);
 		}
-		if (draft) {
-			frm.add_custom_button(__("Get Imported Goods"), () => muhick.sheets.get_imported_goods(frm), group);
-		}
 		if (!frm.is_new() && frm.doc.docstatus < 2) {
 			offer_stage_links(frm, group);
 		}

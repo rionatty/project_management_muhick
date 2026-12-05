@@ -111,12 +111,16 @@ def set_estimate(doc):
 	without VAT, each imported good's taxes, and what they all come to as the estimated cost in the bid's
 	currency (the insurance, duty and levy of the imports, not their VAT, which is claimed back). A line
 	priced as a share of the contract value takes it of the bid price."""
-	lines, taxes = estimate.estimate_lines(doc), doc.get(estimate.TAX_TABLE) or []
-	if not lines and not taxes:
+	lines = estimate.estimate_lines(doc)
+	if not lines and not doc.get(estimate.TAX_TABLE):
 		return
 	estimate.propose_cost_codes(lines)
 	rate = flt(doc.conversion_rate) or 1
-	cost = estimate.set_amounts(doc, lines, flt(doc.opportunity_amount) * rate) + estimate.set_import_taxes(doc, taxes)
+	cost = estimate.set_amounts(doc, lines, flt(doc.opportunity_amount) * rate)
+	# the Taxes tab follows the lines: their imported goods, and the VAT inside their local prices
+	estimate.sync_import_taxes(doc)
+	cost += estimate.set_import_taxes(doc, doc.get(estimate.TAX_TABLE) or [])
+	estimate.set_local_taxes(doc)
 	doc.set("muhick_estimated_cost", cost / rate)
 
 
