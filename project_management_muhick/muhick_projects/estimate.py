@@ -786,7 +786,9 @@ def bid_budget(doc) -> dict:
 	def part(rows, cost=0, **extra):
 		quoted = [sum(flt(r.quoted_amount) for r in rows if currency(r) == c) for c in currencies]
 		amount = sum(flt(r.amount) for r in rows) + flt(cost)
-		return {"quoted": quoted, "amount": amount, "supplier": "", "country": "", "shipment": "", "taxes": 0, **extra}
+		# every currency together in the company's, at the lines' rates: a USD total also in UGX
+		in_company = sum(flt(r.quoted_amount) * rate(r) for r in rows)
+		return {"quoted": quoted, "in_company": in_company, "amount": amount, "supplier": "", "country": "", "shipment": "", "taxes": 0, **extra}
 
 	def stages(rows):
 		order = list(dict.fromkeys(r.stage or "" for r in rows))
@@ -887,6 +889,7 @@ def bid_budget(doc) -> dict:
 	return {
 		"currency": company_currency,
 		"currencies": currencies,
+		"foreign": len(currencies) > 1,
 		"blocks": blocks,
 		# every section together, each currency as quoted (the lines in USD added up in USD), the taxes and without VAT
 		"grand": part(lines, cost=import_cost, name=_("Grand Total"), taxes=taxes(goods)),

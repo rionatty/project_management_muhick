@@ -490,6 +490,9 @@ const currencies_of = (frm, rows) => {
 	return [...new Set([...rows.map((r) => currency_of(frm, r)), company])].sort((a, b) => (a === company) - (b === company));
 };
 const in_currency = (frm, rows, currency, key) => total_of(rows.filter((r) => currency_of(frm, r) === currency), key);
+// what lines come to as quoted, every currency together in the company's at the lines' rates: a USD total also in UGX
+const quoted_in_company = (frm, rows) =>
+	rows.reduce((sum, r) => sum + flt(r.quoted_amount) * (currency_of(frm, r) === company_currency(frm) ? 1 : flt(r.exchange_rate) || 1), 0);
 // the estimate's lines of some tables
 const lines_of = (frm, tables) => tables.flatMap((table) => frm.doc[table] || []);
 
@@ -502,9 +505,11 @@ function sheet_totals(frm, tables) {
 	}
 	const company = company_currency(frm);
 	const currencies = currencies_of(frm, rows);
+	const foreign = currencies.length > 1;
 	const line = (label, own, bold) =>
 		`<tr${bold ? ' class="bold"' : ""}><td>${label}</td>` +
 		currencies.map((c) => cell(money(in_currency(frm, own, c, "quoted_amount"), c))).join("") +
+		(foreign ? cell(money(quoted_in_company(frm, own), company)) : "") +
 		cell(money(total_of(own, "amount"), company), true) +
 		`</tr>`;
 	const groups =
@@ -515,6 +520,7 @@ function sheet_totals(frm, tables) {
 	const head = heads([
 		[tables.length > 1 ? __("Part") : __("System / Stage")],
 		...currencies.map((c) => [__("Amount as Quoted ({0})", [esc(c)]), true]),
+		...(foreign ? [[__("Total in {0}", [esc(company)]), true]] : []),
 		[__("Without VAT ({0})", [esc(company)]), true],
 	]);
 	return `<h6 class="text-muted" style="margin-top: 12px">${__("Sub Totals")}</h6>` + grid_table(head, body);
@@ -537,11 +543,25 @@ function tax_totals(frm) {
 		const body = [...new Set([...goods, ...freight].map((r) => currency_of(frm, r)))]
 			.map((currency) => {
 				const carried = in_currency(frm, freight, currency, "quoted_amount");
-				return (
+				const own =
 					`<tr><td>${esc(currency)}</td>` +
 					TAX_AMOUNTS.map((key) => cell(money(in_currency(frm, goods, currency, key), currency))).join("") +
 					cell(money(carried, currency)) +
 					cell(money(in_currency(frm, goods, currency, "value") + carried, currency), true) +
+					`</tr>`;
+				if (currency === company) {
+					return own;
+				}
+				// the same in the company's currency, each row at its rate
+				const converted = (rows, key) =>
+					rows.filter((r) => currency_of(frm, r) === currency).reduce((sum, r) => sum + flt(r[key]) * (flt(r.exchange_rate) || 1), 0);
+				const carried_in = converted(freight, "quoted_amount");
+				return (
+					own +
+					`<tr><td>${__("{0} in {1}", [esc(currency), esc(company)])}</td>` +
+					TAX_AMOUNTS.map((key) => cell(money(converted(goods, key), company))).join("") +
+					cell(money(carried_in, company)) +
+					cell(money(converted(goods, "value") + carried_in, company), true) +
 					`</tr>`
 				);
 			})
@@ -605,6 +625,7 @@ function budget_summary(frm, settings) {
 	}
 	const company = company_currency(frm);
 	const currencies = currencies_of(frm, all);
+	const foreign = currencies.length > 1;
 	const distinct = (values) => [...new Set(values.filter(Boolean))].map(esc).join(", ");
 	const taxes_to_ura = (rows) => rows.reduce((sum, r) => sum + flt(r.total_tax) * (currency_of(frm, r) === company ? 1 : flt(r.exchange_rate) || 1), 0);
 	let number = 0;
@@ -614,12 +635,13 @@ function budget_summary(frm, settings) {
 		return (
 			`<tr${style}><td>${extra.no || ""}</td><td>${label}</td><td>${extra.supplier || ""}</td><td>${extra.country || ""}</td><td>${extra.shipment || ""}</td>` +
 			currencies.map((c) => cell(money(sums.quoted(c), c))).join("") +
+			(foreign ? cell(money(quoted_in_company(frm, rows), company)) : "") +
 			cell(money(extra.taxes, company)) +
 			cell(money(sums.amount + flt(extra.cost), company)) +
 			`</tr>`
 		);
 	};
-	const heading = (letter, label) => `<tr class="bold"><td>${letter}</td><td colspan="${6 + currencies.length}">${label}</td></tr>`;
+	const heading = (letter, label) => `<tr class="bold"><td>${letter}</td><td colspan="${6 + currencies.length + (foreign ? 1 : 0)}">${label}</td></tr>`;
 	let body = "";
 	[
 		["A", __("Equipment"), "muhick_equipment"],
@@ -671,6 +693,7 @@ function budget_summary(frm, settings) {
 	const head = heads([
 		[__("No.")], [__("Description")], [__("Supplier")], [__("Country of Origin")], [__("Mode of Shipment")],
 		...currencies.map((c) => [__("Amount ({0})", [esc(c)]), true]),
+		...(foreign ? [[__("Total in {0}", [esc(company)]), true]] : []),
 		[__("Taxes to URA ({0})", [esc(company)]), true],
 		[__("Without VAT ({0})", [esc(company)]), true],
 	]);
