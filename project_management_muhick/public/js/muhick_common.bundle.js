@@ -574,12 +574,20 @@ function tax_totals(frm) {
 	}
 	if (local.length) {
 		const body = [...new Set(local.map((r) => currency_of(frm, r)))]
-			.map(
-				(currency) =>
-					`<tr><td>${esc(currency)}</td>` +
-					["amount", "vat", "net_amount"].map((key) => cell(money(in_currency(frm, local, currency, key), currency), key === "vat")).join("") +
-					`</tr>`
-			)
+			.map((currency) => {
+				const own = local.filter((r) => currency_of(frm, r) === currency);
+				const line = (label, shown_in, rate) =>
+					`<tr><td>${label}</td>` +
+					["amount", "vat", "net_amount"]
+						.map((key) => cell(money(own.reduce((sum, r) => sum + flt(r[key]) * rate(r), 0), shown_in), key === "vat"))
+						.join("") +
+					`</tr>`;
+				// one in another currency, also in the company's, each row at its rate
+				return (
+					line(esc(currency), currency, () => 1) +
+					(currency === company ? "" : line(__("{0} in {1}", [esc(currency), esc(company)]), company, (r) => flt(r.exchange_rate) || 1))
+				);
+			})
 			.join("");
 		html += title(__("Local Taxes")) + grid_table(heads([[__("Totals")], [__("Amount with VAT"), true], [__("VAT"), true], [__("Without VAT"), true]]), body);
 	}
@@ -595,7 +603,7 @@ function tax_totals(frm) {
 		[__("Infrastructure Levy"), levy],
 		[__("VAT on Imports"), import_vat],
 		[bold(__("Total Import Taxes")), duty + levy + import_vat, true],
-		[__("VAT in Local Prices"), local_vat],
+		[__("VAT on Local Purchases"), local_vat],
 		[bold(__("Total Taxes, Import and Local")), duty + levy + import_vat + local_vat, true],
 		[__("VAT Claimed Back, Import and Local"), import_vat + local_vat],
 		[__("Insurance of the Imported Goods"), insurance],

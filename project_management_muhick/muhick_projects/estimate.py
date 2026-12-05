@@ -59,10 +59,13 @@ ESTIMATE_TABLES = {
 	"muhick_administrative": "Administrative",
 }
 TAX_TABLE = "muhick_import_taxes"
-# the VAT inside the local prices, line by line (see set_local_taxes)
+# the VAT on the local purchases, line by line (see set_local_taxes)
 LOCAL_TAX_TABLE = "muhick_local_taxes"
 # the tables whose goods can be imported: services, and the freight itself, pay no import duty
 GOODS_TABLES = ("muhick_equipment", "muhick_materials")
+# the tabs every line of which is on the Local Taxes, but the imported goods (on the Import Taxes); a line of another
+# tab is there when quoted with VAT
+LOCAL_TAX_TABLES = (*GOODS_TABLES, "muhick_preliminaries", "muhick_administrative")
 # goods made in the East African Community pay VAT only (the names of the country list)
 EAC = ("Burundi", "Congo, The Democratic Republic of the", "Kenya", "Rwanda", "Somalia", "South Sudan", "Tanzania", "Uganda")
 TAX_FIELDS = (
@@ -211,29 +214,49 @@ def sync_import_taxes(doc):
 
 
 def set_local_taxes(doc) -> float:
-	"""The VAT inside the estimate's local prices, line by line from every tab: a line bought locally whose price includes
-	VAT (as local quotations do) carries it at the line's VAT rate, worked out of the price, not added to it: VAT =
-	amount x rate / (100 + rate), 18 of every 118 at 18%. The table is worked out, never typed, after set_amounts. Returns
-	the VAT in the company's currency, which is claimed back, so not a cost."""
-	company_currency = frappe.get_cached_value("Company", doc.company, "default_currency") if doc.get("company") else None
+	"""The VAT on the estimate's local purchases, line by line: every line of Equipment, Installation Materials,
+	Preliminaries and Administrative but the imported goods (on the Import Taxes), and a line of another tab bought
+	locally and quoted with VAT. A price that includes VAT (as local quotations for goods do) carries it at the line's
+	rate, worked out of the price: 18 of every 118 at 18%. A price without VAT, or a share of the contract value, has it
+	added at its item's rate (none for an item that pays none, see item_tax_rates), else at the usual one (see
+	calc.local_vat). The table is worked out, never typed, after set_amounts. Returns the VAT in the company's currency,
+	which is claimed back, so not a cost."""
+	company = doc.get("company")
+	company_currency = frappe.get_cached_value("Company", company, "default_currency") if company else None
+	usual = flt(setting("vat_percent", DEFAULTS["vat_percent"]))
+	item_rates = {}
+
+	def rate_of(item_code):
+		if not item_code:
+			return usual
+		if item_code not in item_rates:
+			item_rates[item_code] = flt(item_tax_rates(item_code, company).get("vat_percent"))
+		return item_rates[item_code]
+
 	rows, total = [], 0.0
 	for table, section in ESTIMATE_TABLES.items():
 		for line in doc.get(table) or []:
-			percent = flt(line.vat_percent)
-			if not line.rate_includes_vat or not percent or flt(line.contract_percent) or is_imported(line, company_currency):
-				continue
 			amount = flt(line.quoted_amount)
-			vat = amount * percent / (100 + percent)
+			includes_vat = bool(line.rate_includes_vat) and not flt(line.contract_percent)
+			if table in LOCAL_TAX_TABLES:
+				if not amount or (table in GOODS_TABLES and is_imported(line, company_currency)):
+					continue
+				percent = flt(line.vat_percent) if includes_vat else rate_of(line.item_code)
+			else:
+				percent = flt(line.vat_percent)
+				if not (amount and includes_vat and percent) or is_imported(line, company_currency):
+					continue
+			figures = calc.local_vat(amount, percent, includes_vat)
 			exchange_rate = flt(line.exchange_rate) or 1
 			rows.append(
 				{
 					"section": section, "stage": line.stage, "item_code": line.item_code, "description": line.description,
 					"supplier": line.supplier, "qty": flt(line.qty) * (cint(line.people) or 1), "uom": line.uom,
-					"rate": flt(line.rate), "currency": line.currency or company_currency, "exchange_rate": exchange_rate,
-					"amount": amount, "vat_percent": percent, "vat": vat, "net_amount": amount - vat,
+					"rate_includes_vat": 1 if includes_vat else 0, "rate": flt(line.rate) * (1 if includes_vat else 1 + percent / 100),
+					"currency": line.currency or company_currency, "exchange_rate": exchange_rate, "vat_percent": percent, **figures,
 				}
 			)
-			total += vat * exchange_rate
+			total += figures["vat"] * exchange_rate
 	doc.set(LOCAL_TAX_TABLE, rows)
 	return total
 

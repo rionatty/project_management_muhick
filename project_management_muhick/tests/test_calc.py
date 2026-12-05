@@ -62,6 +62,15 @@ class TestCostLines(unittest.TestCase):
 		self.assertAlmostEqual(taxes["total_tax"], 2_259.72)
 		self.assertEqual(taxes["cost"], 0)
 
+	def test_local_vat_inside_the_price(self):
+		self.assertEqual(calc.local_vat(118_000, 18, includes_vat=True), {"amount": 118_000, "vat": 18_000, "net_amount": 100_000})
+
+	def test_local_vat_added_to_a_price_without_it(self):
+		self.assertEqual(calc.local_vat(100_000, 18), {"amount": 118_000, "vat": 18_000, "net_amount": 100_000})
+
+	def test_no_local_vat_on_an_item_that_pays_none(self):
+		self.assertEqual(calc.local_vat(50_000, 0), {"amount": 50_000, "vat": 0, "net_amount": 50_000})
+
 	def test_price_for_a_margin(self):
 		self.assertAlmostEqual(calc.price_for_margin(930, 7), 1_000)
 		self.assertAlmostEqual(calc.price_for_margin(1_000_000_000, 7), 1_075_268_817.2, places=1)

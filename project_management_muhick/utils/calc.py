@@ -125,6 +125,19 @@ def import_taxes(value, insurance_percent=0, duty_percent=0, vat_percent=0, levy
 	}
 
 
+def local_vat(amount, vat_percent, includes_vat=False) -> dict:
+	"""The VAT on a local purchase of amount: inside a price that includes it, 18 of every 118 at 18% (118,000 ->
+	VAT 18,000 on 100,000), else added to it (100,000 -> VAT 18,000, 118,000 with it). Returns the amount with VAT,
+	the VAT and the amount without it.
+	"""
+	amount, rate = _f(amount), _f(vat_percent)
+	if includes_vat:
+		vat = amount * rate / (100 + rate)
+		return {"amount": amount, "vat": vat, "net_amount": amount - vat}
+	vat = amount * rate / 100
+	return {"amount": amount + vat, "vat": vat, "net_amount": amount}
+
+
 def price_for_margin(cost, margin_percent, contract_share=0) -> float | None:
 	"""The price that leaves a margin on a cost, the margin being a share of the price: cost 930 at 7% ->
 	1,000. A cost priced as a share of the contract value rises with the price, so it comes off too: cost

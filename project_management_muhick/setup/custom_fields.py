@@ -501,7 +501,7 @@ CUSTOM_FIELDS = {
 			dict(
 				fieldname="muhick_import_taxes", label="Import Taxes", fieldtype="Table", options="Import Tax Line",
 			),
-			# the VAT inside the local prices, worked out from the lines
+			# the VAT on the local purchases, worked out from the lines
 			dict(fieldname="muhick_local_taxes", label="Local Taxes", fieldtype="Table", options="Local Tax Line"),
 			dict(
 				ESTIMATE_LINES, fieldname="muhick_freight", label="Freight and Clearing",

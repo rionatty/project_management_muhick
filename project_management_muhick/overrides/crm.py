@@ -117,7 +117,7 @@ def set_estimate(doc):
 	estimate.propose_cost_codes(lines)
 	rate = flt(doc.conversion_rate) or 1
 	cost = estimate.set_amounts(doc, lines, flt(doc.opportunity_amount) * rate)
-	# the Taxes tab follows the lines: their imported goods, and the VAT inside their local prices
+	# the Taxes tab follows the lines: their imported goods, and the VAT on their local purchases
 	estimate.sync_import_taxes(doc)
 	cost += estimate.set_import_taxes(doc, doc.get(estimate.TAX_TABLE) or [])
 	estimate.set_local_taxes(doc)

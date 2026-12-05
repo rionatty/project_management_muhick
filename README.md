@@ -49,9 +49,12 @@ and certificates, retention, payments and the controls around them.
   of the Item Tax Template on its item or item group, the one valid that day: a template line gives
   its own rate or marks the tax Not Applicable, and the settings name the account of each tax. A rate
   can still be changed on the row, with the origin and the shipment, and stays; Apply Current Rates puts today's on
-  an open bid. A row typed by hand stays. Local Taxes: every tab's local lines whose prices include VAT, the VAT
-  worked out of the price (18 of every 118 at 18%), with and without VAT, read only. The tab ends with the import
-  taxes and the local VAT in each currency, and a summary in the company's currency: duty, levy, import VAT, local
+  an open bid. A row typed by hand stays. Local Taxes: every line of Equipment, Installation Materials,
+  Preliminaries and Administrative but the imported goods (and a Labour or freight line quoted with VAT), read
+  only. A price quoted with VAT has it worked out (18 of every 118 at 18%); a price without VAT, or a share of
+  the contract value, has it added at its item's rate (none when its Item Tax Template marks VAT Not Applicable),
+  else the usual rate. The tab ends with the import taxes and the local VAT in each currency (another currency
+  also in the company's), and a summary in the company's currency: duty, levy, import VAT, local
   VAT, the total taxes of both, the VAT claimed back and what the imports cost. A line quoted with VAT keeps the VAT
   rate it was worked out at, so a later change of the rate leaves old bids as they are.
 - Pricing the bid: Set Bid Price (under Cost Estimate) takes a target margin and works out the price as
