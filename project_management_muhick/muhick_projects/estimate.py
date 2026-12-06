@@ -811,7 +811,17 @@ def bid_budget(doc) -> dict:
 		amount = sum(flt(r.amount) for r in rows) + flt(cost)
 		# every currency together in the company's, at the lines' rates: a USD total also in UGX
 		in_company = sum(flt(r.quoted_amount) * rate(r) for r in rows)
-		return {"quoted": quoted, "in_company": in_company, "amount": amount, "supplier": "", "country": "", "shipment": "", "taxes": 0, **extra}
+		# and in each other currency of the lines: its own lines as quoted, the rest through the company's currency at
+		# the rate used for it: a UGX total also in USD
+		in_others = [
+			sum(flt(r.quoted_amount) for r in rows if currency(r) == c)
+			+ sum(flt(r.quoted_amount) * rate(r) for r in rows if currency(r) != c) / rates[c]
+			for c in totals_in
+		]
+		return {
+			"quoted": quoted, "in_company": in_company, "in_others": in_others, "amount": amount, "supplier": "", "country": "",
+			"shipment": "", "taxes": 0, **extra,
+		}
 
 	def stages(rows):
 		order = list(dict.fromkeys(r.stage or "" for r in rows))
@@ -827,6 +837,16 @@ def bid_budget(doc) -> dict:
 		return sum(flt(r.amount) for r in doc.get(field) or [])
 
 	currencies = sorted({currency(line) for line in lines} | {company_currency}, key=lambda c: (c == company_currency, c or ""))
+	# the rate used for each other currency of the estimate, or of the bid: the first a line has, else the bid's
+	rates = {}
+	for row in [*lines, *goods]:
+		if currency(row) != company_currency and flt(row.exchange_rate):
+			rates.setdefault(currency(row), flt(row.exchange_rate))
+	bid_currency = doc.get("currency")
+	if bid_currency and bid_currency != company_currency:
+		rates.setdefault(bid_currency, flt(doc.conversion_rate) or 1)
+	# beside the total in the company's currency, the same in each other currency of the lines: a UGX total also in USD
+	totals_in = [c for c in currencies if c != company_currency and c in rates]
 	import_cost = sum(flt(g.cost) for g in goods)
 	blocks = []
 	for letter, field in (("A", "muhick_equipment"), ("B", "muhick_materials")):
@@ -882,16 +902,9 @@ def bid_budget(doc) -> dict:
 	contract = flt(doc.opportunity_amount) * (flt(doc.conversion_rate) or 1)
 	vat_rate = flt(setting("vat_percent", DEFAULTS["vat_percent"]))
 	grand_total = sum(flt(line.quoted_amount) * rate(line) for line in lines) + sum((flt(g.insurance) + flt(g.total_tax)) * rate(g) for g in goods)
+
 	# each figure in the company's currency and in every other currency of the estimate, or of the bid, at the rate
 	# used; the bid's price in its own currency is the bid's, not converted back
-	rates = {}
-	for row in [*lines, *goods]:
-		if currency(row) != company_currency and flt(row.exchange_rate):
-			rates.setdefault(currency(row), flt(row.exchange_rate))
-	bid_currency = doc.get("currency")
-	if bid_currency and bid_currency != company_currency:
-		rates.setdefault(bid_currency, flt(doc.conversion_rate) or 1)
-
 	def in_other(amount, c, r, bid=None, margin=False):
 		own = flt(doc.opportunity_amount) if c == bid_currency else None
 		if margin:
@@ -913,6 +926,7 @@ def bid_budget(doc) -> dict:
 		"currency": company_currency,
 		"currencies": currencies,
 		"foreign": len(currencies) > 1,
+		"totals_in": totals_in,
 		"blocks": blocks,
 		# every section together, each currency as quoted (the lines in USD added up in USD), the taxes and without VAT
 		"grand": part(lines, cost=import_cost, name=_("Grand Total"), taxes=taxes(goods)),

@@ -6,7 +6,7 @@
 {%- from "templates/print_formats/standard_macros.html" import add_header with context -%}
 {%- set b = bid_budget(doc) -%}
 {%- macro money(value, currency=None) -%}{{ frappe.utils.fmt_money(value, currency=currency or b.currency) if value else "" }}{%- endmacro -%}
-{%- set columns = 7 + b.currencies | length + (1 if b.foreign else 0) -%}
+{%- set columns = 7 + b.currencies | length + (1 if b.foreign else 0) + b.totals_in | length -%}
 
 <style>
 	.bid-budget h3 { margin: 4px 0 8px; }
@@ -56,6 +56,7 @@
 				<th>{{ _("Mode of Shipment") }}</th>
 				{% for currency in b.currencies %}<th class="num">{{ _("Amount ({0})").format(currency) }}</th>{% endfor %}
 				{% if b.foreign %}<th class="num">{{ _("Total in {0}").format(b.currency) }}</th>{% endif %}
+				{% for currency in b.totals_in %}<th class="num">{{ _("Total in {0}").format(currency) }}</th>{% endfor %}
 				<th class="num">{{ _("Taxes to URA ({0})").format(b.currency) }}</th>
 				<th class="num">{{ _("Without VAT ({0})").format(b.currency) }}</th>
 			</tr>
@@ -72,6 +73,7 @@
 				<td>{{ item.shipment or "" }}</td>
 				{% for value in item.quoted %}<td class="num">{{ money(value, b.currencies[loop.index0]) }}</td>{% endfor %}
 				{% if b.foreign %}<td class="num">{{ money(item.in_company) }}</td>{% endif %}
+				{% for value in item.in_others %}<td class="num">{{ money(value, b.totals_in[loop.index0]) }}</td>{% endfor %}
 				<td class="num">{{ money(item.taxes) }}</td>
 				<td class="num">{{ money(item.amount) }}</td>
 			</tr>
@@ -82,6 +84,7 @@
 				<td colspan="4">{{ block.total.name }}</td>
 				{% for value in block.total.quoted %}<td class="num">{{ money(value, b.currencies[loop.index0]) }}</td>{% endfor %}
 				{% if b.foreign %}<td class="num">{{ money(block.total.in_company) }}</td>{% endif %}
+				{% for value in block.total.in_others %}<td class="num">{{ money(value, b.totals_in[loop.index0]) }}</td>{% endfor %}
 				<td class="num">{{ money(block.total.taxes) }}</td>
 				<td class="num">{{ money(block.total.amount) }}</td>
 			</tr>
@@ -92,6 +95,7 @@
 				<td colspan="4">{{ b.grand.name }}</td>
 				{% for value in b.grand.quoted %}<td class="num">{{ money(value, b.currencies[loop.index0]) }}</td>{% endfor %}
 				{% if b.foreign %}<td class="num">{{ money(b.grand.in_company) }}</td>{% endif %}
+				{% for value in b.grand.in_others %}<td class="num">{{ money(value, b.totals_in[loop.index0]) }}</td>{% endfor %}
 				<td class="num">{{ money(b.grand.taxes) }}</td>
 				<td class="num">{{ money(b.grand.amount) }}</td>
 			</tr>

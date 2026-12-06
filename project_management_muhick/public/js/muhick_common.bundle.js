@@ -497,6 +497,10 @@ const in_currency = (frm, rows, currency, key) => total_of(rows.filter((r) => cu
 // what lines come to as quoted, every currency together in the company's at the lines' rates: a USD total also in UGX
 const quoted_in_company = (frm, rows) =>
 	rows.reduce((sum, r) => sum + flt(r.quoted_amount) * (currency_of(frm, r) === company_currency(frm) ? 1 : flt(r.exchange_rate) || 1), 0);
+// the same in another of the lines' currencies: its own lines as quoted, the rest through the company's currency at
+// the rate used for it: a UGX total also in USD
+const quoted_in = (frm, rows, currency, rate) =>
+	in_currency(frm, rows, currency, "quoted_amount") + quoted_in_company(frm, rows.filter((r) => currency_of(frm, r) !== currency)) / rate;
 // the estimate's lines of some tables
 const lines_of = (frm, tables) => tables.flatMap((table) => frm.doc[table] || []);
 
@@ -638,6 +642,15 @@ function budget_summary(frm, settings) {
 	const company = company_currency(frm);
 	const currencies = currencies_of(frm, all);
 	const foreign = currencies.length > 1;
+	// the rate used for each other currency of the estimate, or of the bid: the first a line has, else the bid's
+	const rates = new Map();
+	[...all, ...goods].forEach((r) => muhick.cost_lines.foreign(frm, r) && flt(r.exchange_rate) && !rates.has(r.currency) && rates.set(r.currency, flt(r.exchange_rate)));
+	const bid_currency = frm.doctype === "Opportunity" ? frm.doc.currency : null;
+	if (bid_currency && bid_currency !== company && !rates.has(bid_currency)) {
+		rates.set(bid_currency, flt(frm.doc.conversion_rate) || 1);
+	}
+	// beside the total in the company's currency, the same in each other currency of the lines: a UGX total also in USD
+	const totals_in = currencies.filter((c) => c !== company && rates.has(c));
 	const distinct = (values) => [...new Set(values.filter(Boolean))].map(esc).join(", ");
 	const taxes_to_ura = (rows) => rows.reduce((sum, r) => sum + flt(r.total_tax) * (currency_of(frm, r) === company ? 1 : flt(r.exchange_rate) || 1), 0);
 	let number = 0;
@@ -648,12 +661,13 @@ function budget_summary(frm, settings) {
 			`<tr${style}><td>${extra.no || ""}</td><td>${label}</td><td>${extra.supplier || ""}</td><td>${extra.country || ""}</td><td>${extra.shipment || ""}</td>` +
 			currencies.map((c) => cell(money(sums.quoted(c), c))).join("") +
 			(foreign ? cell(money(quoted_in_company(frm, rows), company)) : "") +
+			totals_in.map((c) => cell(money(quoted_in(frm, rows, c, rates.get(c)), c))).join("") +
 			cell(money(extra.taxes, company)) +
 			cell(money(sums.amount + flt(extra.cost), company)) +
 			`</tr>`
 		);
 	};
-	const heading = (letter, label) => `<tr class="bold"><td>${letter}</td><td colspan="${6 + currencies.length + (foreign ? 1 : 0)}">${label}</td></tr>`;
+	const heading = (letter, label) => `<tr class="bold"><td>${letter}</td><td colspan="${6 + currencies.length + (foreign ? 1 : 0) + totals_in.length}">${label}</td></tr>`;
 	let body = "";
 	[
 		["A", __("Equipment"), "muhick_equipment"],
@@ -706,17 +720,12 @@ function budget_summary(frm, settings) {
 		[__("No.")], [__("Description")], [__("Supplier")], [__("Country of Origin")], [__("Mode of Shipment")],
 		...currencies.map((c) => [__("Amount ({0})", [esc(c)]), true]),
 		...(foreign ? [[__("Total in {0}", [esc(company)]), true]] : []),
+		...totals_in.map((c) => [__("Total in {0}", [esc(c)]), true]),
 		[__("Taxes to URA ({0})", [esc(company)]), true],
 		[__("Without VAT ({0})", [esc(company)]), true],
 	]);
 	// each figure in the company's currency and in every other currency of the estimate, or of the bid, at the rate used;
 	// the bid's price in its own currency is the bid's, not converted back
-	const rates = new Map();
-	[...all, ...goods].forEach((r) => muhick.cost_lines.foreign(frm, r) && flt(r.exchange_rate) && !rates.has(r.currency) && rates.set(r.currency, flt(r.exchange_rate)));
-	const bid_currency = frm.doctype === "Opportunity" ? frm.doc.currency : null;
-	if (bid_currency && bid_currency !== company && !rates.has(bid_currency)) {
-		rates.set(bid_currency, flt(frm.doc.conversion_rate) || 1);
-	}
 	const others = [...rates.entries()];
 	const contract = muhick.cost_lines.contract_value(frm);
 	const vat = flt(settings.vat_percent);

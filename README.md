@@ -69,7 +69,8 @@ and certificates, retention, payments and the controls around them.
   own quotation, so every quote carries its bid's costs and margin.
 - The Budget Summary tab (equipment and materials system by system with their suppliers, the origin,
   shipment and taxes of the imported ones, then taxes and freight, installation costs and overheads,
-  the grand total, contract value, project cost and profit) and the Profitability tab (the contract
+  the grand total, contract value, project cost and profit; with lines in another currency, each row's
+  total also in the company's currency and in that one) and the Profitability tab (the contract
   value less each part without VAT, the margin and its percentage). The actions are under Cost
   Estimate at the top: lines from the BOQ, prices from the bid's supplier quotations, and Excel.
 - Estimates and budgets prepared in Excel: Download Excel gives a sheet per section and the Tax
