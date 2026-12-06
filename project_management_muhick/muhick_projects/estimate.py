@@ -905,25 +905,36 @@ def bid_budget(doc) -> dict:
 	vat_rate = flt(setting("vat_percent", DEFAULTS["vat_percent"]))
 	grand_total = sum(flt(line.quoted_amount) * rate(line) for line in lines) + sum((flt(g.insurance) + flt(g.total_tax)) * rate(g) for g in goods)
 
-	# each figure in the company's currency and in every other currency of the estimate, or of the bid, at the rate
-	# used; the bid's price in its own currency is the bid's, not converted back
-	def in_other(amount, c, r, bid=None, margin=False):
-		own = flt(doc.opportunity_amount) if c == bid_currency else None
-		if margin:
-			# its contract value less its cost, so each column adds up
-			return (own if own is not None else contract / r) - cost / r
-		return own * bid if bid and own is not None else amount / r
+	# the figures under it, each in its own currency (a USD part in USD, a UGX part in UGX), then all of it together in
+	# the company's; the bid's price in the currency it is bid in, and the margin only together, as the price and the
+	# costs are not in the same currencies
+	priced_in = bid_currency or company_currency
+	shown = currencies if priced_in in currencies else [priced_in, *currencies]
+	together = len(shown) > 1
+	with_vat = 1 + vat_rate / 100
 
-	def figure(label, amount, bold=False, bid=None, margin=False):
-		values = [amount] + [in_other(amount, c, r, bid, margin) for c, r in rates.items()]
+	def in_own(rows, c, value):
+		return sum(value(r) for r in rows if currency(r) == c)
+
+	def priced(c, factor=1):
+		return flt(doc.opportunity_amount) * factor if c == priced_in else 0.0
+
+	def figure(label, total, of=None, bold=False):
+		values = ([of(c) if of else None for c in shown] + [total]) if together else [total]
 		return {"label": label, "values": values, "bold": bold}
 
 	position = [
-		figure(_("Grand Total, VAT and import taxes included"), grand_total),
-		figure(_("Contract Value, VAT included"), contract * (1 + vat_rate / 100), bid=1 + vat_rate / 100),
-		figure(_("Contract Value, without VAT"), contract, bid=1),
-		figure(_("Total Project Cost, without VAT"), cost, bold=True),
-	] + ([figure(_("Profit Margin"), contract - cost, bold=True, margin=True)] if contract else [])
+		figure(
+			_("Grand Total, VAT and import taxes included"), grand_total,
+			lambda c: in_own(lines, c, lambda r: flt(r.quoted_amount)) + in_own(goods, c, lambda g: flt(g.insurance) + flt(g.total_tax)),
+		),
+		figure(_("Contract Value, VAT included"), contract * with_vat, lambda c: priced(c, with_vat)),
+		figure(_("Contract Value, without VAT"), contract, priced),
+		figure(
+			_("Total Project Cost, without VAT"), cost,
+			lambda c: in_own(lines, c, lambda r: flt(r.amount) / rate(r)) + in_own(goods, c, lambda g: flt(g.cost) / rate(g)), bold=True,
+		),
+	] + ([figure(_("Profit Margin"), contract - cost, bold=True)] if contract else [])
 	return {
 		"currency": company_currency,
 		"currencies": currencies,
@@ -933,11 +944,14 @@ def bid_budget(doc) -> dict:
 		"grand": part(lines, taxed=goods, costed=goods, name=_("Grand Total")),
 		"grand_total": grand_total,
 		"rates": rates,
-		# a bid priced at another rate than the estimate's says so, as its margin then differs from currency to currency
+		# a bid priced at another rate than the estimate's says so
 		"bid_rate": flt(doc.conversion_rate) if bid_currency in rates and flt(doc.conversion_rate) != rates[bid_currency] else None,
 		"bid_currency": bid_currency,
 		"position": position,
-		"position_currencies": [company_currency, *rates],
+		# the figures' columns: a currency each, then all of them together in the company's
+		"position_currencies": shown,
+		"position_together": together,
+		"position_columns": [*shown, company_currency] if together else shown,
 		"contract": contract,
 		"contract_with_vat": contract * (1 + vat_rate / 100),
 		"cost": cost,

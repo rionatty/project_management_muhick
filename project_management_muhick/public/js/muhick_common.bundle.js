@@ -731,30 +731,27 @@ function budget_summary(frm, settings) {
 		...currencies.map((c) => [__("Taxes to URA ({0})", [esc(c)]), true]),
 		...currencies.map((c) => [__("Without VAT ({0})", [esc(c)]), true]),
 	]);
-	// each figure in the company's currency and in every other currency of the estimate, or of the bid, at the rate used;
-	// the bid's price in its own currency is the bid's, not converted back
-	const others = [...rates.entries()];
+	// the figures under it, each in its own currency (a USD part in USD, a UGX part in UGX), then all of it together in
+	// the company's; the bid's price in the currency it is bid in, a budget's contract value in the company's, and the
+	// margin only together, as the price and the costs are not in the same currencies
 	const contract = muhick.cost_lines.contract_value(frm);
 	const vat = flt(settings.vat_percent);
-	const figure = (label, amount, extra = {}) => ({ label, amount, ...extra });
+	const priced_in = bid_currency || company;
+	const price = bid_currency ? flt(frm.doc.opportunity_amount) : contract;
+	const priced = (c, factor = 1) => (c === priced_in ? price * factor : 0);
+	const shown = currencies.includes(priced_in) ? currencies : [priced_in, ...currencies];
+	const together = shown.length > 1;
+	const columns = shown.length + (together ? 1 : 0);
 	const figures = [
-		figure(__("Grand Total, VAT and import taxes included"), grand),
-		figure(__("Contract Value, VAT included"), contract * (1 + vat / 100), { bid: 1 + vat / 100 }),
-		figure(__("Contract Value, without VAT"), contract, { bid: 1 }),
-		figure(__("Total Project Cost, without VAT"), cost, { bold: true }),
-		...(contract ? [figure(__("Profit Margin"), contract - cost, { bold: true, margin: true })] : []),
+		[__("Grand Total, VAT and import taxes included"), grand, (c) => in_currency(frm, all, c, "quoted_amount") + in_currency(frm, goods, c, "insurance") + in_currency(frm, goods, c, "total_tax")],
+		[__("Contract Value, VAT included"), contract * (1 + vat / 100), (c) => priced(c, 1 + vat / 100)],
+		[__("Contract Value, without VAT"), contract, (c) => priced(c)],
+		[__("Total Project Cost, without VAT"), cost, (c) => own_currency(frm, all, c, "amount") + own_currency(frm, goods, c, "cost"), true],
+		...(contract ? [[__("Profit Margin"), contract - cost, null, true]] : []),
 	];
-	// the margin in each currency is its contract value less its cost, so each column adds up
-	const bid_own = (currency) => frm.doctype === "Opportunity" && currency === bid_currency;
-	const in_other = (f, currency, rate) => {
-		if (f.margin) {
-			return (bid_own(currency) ? flt(frm.doc.opportunity_amount) : contract / rate) - cost / rate;
-		}
-		return f.bid && bid_own(currency) ? flt(frm.doc.opportunity_amount) * f.bid : f.amount / rate;
-	};
-	const strong = (text, bold) => (bold ? `<b>${text}</b>` : text);
-	const span = 1 + others.length;
-	// a bid priced at another rate than the estimate's says so, as its margin then differs from currency to currency
+	const strong = (text, bold) => (bold && text ? `<b>${text}</b>` : text);
+	// a bid priced at another rate than the estimate's says so
+	const others = [...rates.entries()];
 	const bid_rate = bid_currency && bid_currency !== company ? flt(frm.doc.conversion_rate) : 0;
 	const bid_rate_note =
 		bid_rate && bid_rate !== rates.get(bid_currency)
@@ -763,18 +760,18 @@ function budget_summary(frm, settings) {
 	const summary =
 		figures
 			.map(
-				(f) =>
-					`<tr><td>${strong(f.label, f.bold)}</td>` +
-					cell(strong(format_currency(flt(f.amount), company), f.bold)) +
-					others.map(([c, rate]) => cell(strong(format_currency(in_other(f, c, rate), c), f.bold))).join("") +
+				([label, total, of, bold]) =>
+					`<tr><td>${strong(label, bold)}</td>` +
+					(together ? shown.map((c) => cell(of ? strong(money(of(c), c), bold) : "")).join("") : "") +
+					cell(strong(format_currency(flt(total), company), bold)) +
 					`</tr>`
 			)
 			.join("") +
-		(contract ? `<tr class="muhick-profit"><td><b>${__("% Profit")}</b></td><td class="text-right" colspan="${span}"><b>${flt(((contract - cost) / contract) * 100, 1)}%</b></td></tr>` : "") +
+		(contract ? `<tr class="muhick-profit"><td><b>${__("% Profit")}</b></td><td class="text-right" colspan="${columns}"><b>${flt(((contract - cost) / contract) * 100, 1)}%</b></td></tr>` : "") +
 		(others.length
-			? `<tr><td>${__("Exchange rates used")}</td><td class="text-right" colspan="${span}">${others.map(([c, rate]) => `${esc(c)} 1 = ${format_currency(rate, company)}`).join("; ")}${bid_rate_note}</td></tr>`
+			? `<tr><td>${__("Exchange rates used")}</td><td class="text-right" colspan="${columns}">${others.map(([c, rate]) => `${esc(c)} 1 = ${format_currency(rate, company)}`).join("; ")}${bid_rate_note}</td></tr>`
 			: "");
-	const summary_head = heads([[""], [__("Amount ({0})", [esc(company)]), true], ...others.map(([c]) => [__("Equivalent ({0})", [esc(c)]), true])]);
+	const summary_head = heads([[""], ...shown.map((c) => [__("Amount ({0})", [esc(c)]), true]), ...(together ? [[__("Total in {0}", [esc(company)]), true]] : [])]);
 	return (
 		`<div class="muhick-budget-summary">` +
 		grid_table(head, body) +

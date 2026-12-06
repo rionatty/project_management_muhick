@@ -73,7 +73,8 @@ and certificates, retention, payments and the controls around them.
   shipment and taxes of the imported ones, then taxes and freight, installation costs and overheads,
   the grand total, contract value, project cost and profit; each amount, tax and amount without VAT in
   its own currency, a USD line's in USD and a UGX line's in UGX, and with lines in another currency each
-  row also totalled in the company's currency) and the Profitability tab (the contract
+  row also totalled in the company's currency; under it the grand total, contract value and project
+  cost the same way, the margin in the company's currency) and the Profitability tab (the contract
   value less each part without VAT, the margin and its percentage). The actions are under Cost
   Estimate at the top: lines from the BOQ, prices from the bid's supplier quotations, and Excel.
 - Estimates and budgets prepared in Excel: Download Excel gives a sheet per section and the Tax
