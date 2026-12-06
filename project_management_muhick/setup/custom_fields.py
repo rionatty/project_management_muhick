@@ -501,8 +501,12 @@ CUSTOM_FIELDS = {
 			dict(
 				fieldname="muhick_import_taxes", label="Import Taxes", fieldtype="Table", options="Import Tax Line",
 			),
-			# the VAT on the local purchases, worked out from the lines
-			dict(fieldname="muhick_local_taxes", label="Local Taxes", fieldtype="Table", options="Local Tax Line"),
+			# the VAT on the local purchases, worked out from the lines. read_only=0 is named on purpose: the field was
+			# read only once, which hides an empty table, and migrate only changes what a field's dict names
+			dict(
+				fieldname="muhick_local_taxes", label="Local Taxes", fieldtype="Table", options="Local Tax Line",
+				read_only=0,
+			),
 			dict(
 				ESTIMATE_LINES, fieldname="muhick_freight", label="Freight and Clearing",
 			),
