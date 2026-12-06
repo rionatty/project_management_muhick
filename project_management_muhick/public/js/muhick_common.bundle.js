@@ -494,15 +494,16 @@ const currencies_of = (frm, rows) => {
 	return [...new Set([...rows.map((r) => currency_of(frm, r)), company])].sort((a, b) => (a === company) - (b === company));
 };
 const in_currency = (frm, rows, currency, key) => total_of(rows.filter((r) => currency_of(frm, r) === currency), key);
+// a line's rate to the company's currency, 1 for a line in it
+const rate_of = (frm, r) => (currency_of(frm, r) === company_currency(frm) ? 1 : flt(r.exchange_rate) || 1);
 // what lines come to as quoted, every currency together in the company's at the lines' rates: a USD total also in UGX
-const quoted_in_company = (frm, rows) =>
-	rows.reduce((sum, r) => sum + flt(r.quoted_amount) * (currency_of(frm, r) === company_currency(frm) ? 1 : flt(r.exchange_rate) || 1), 0);
-// the same in another of the lines' currencies: its own lines as quoted, the rest through the company's currency at
-// the rate used for it: a UGX total also in USD
-const quoted_in = (frm, rows, currency, rate) =>
-	in_currency(frm, rows, currency, "quoted_amount") + quoted_in_company(frm, rows.filter((r) => currency_of(frm, r) !== currency)) / rate;
+const quoted_in_company = (frm, rows) => rows.reduce((sum, r) => sum + flt(r.quoted_amount) * rate_of(frm, r), 0);
+// a figure kept in the company's currency (a line's amount without VAT, what an imported good costs besides its price)
+// back in the rows' own currency: a USD line's in USD, a UGX line's in UGX
+const own_currency = (frm, rows, currency, key) =>
+	rows.filter((r) => currency_of(frm, r) === currency).reduce((sum, r) => sum + flt(r[key]) / rate_of(frm, r), 0);
 // the rate used for each other currency of the estimate, or of the bid: the first a line or an imported good has,
-// else the bid's own; the same for the sub totals under the tabs and the Budget Summary
+// else the bid's own
 const exchange_rates = (frm) => {
 	const rates = new Map();
 	[...muhick.cost_lines.rows(frm), ...(frm.doc.muhick_import_taxes || [])].forEach(
@@ -517,8 +518,9 @@ const exchange_rates = (frm) => {
 // the estimate's lines of some tables
 const lines_of = (frm, tables) => tables.flatMap((table) => frm.doc[table] || []);
 
-// under a sheet's table, its sub totals as the sheet has them, system by system (or table by table): as quoted in
-// each currency, VAT included where the quotes have it, and without VAT in the company's currency
+// under a sheet's table, its sub totals as the sheet has them, system by system (or table by table): as quoted (VAT
+// included where the quotes have it) and without VAT, each currency in its own, a USD line's in USD and a UGX line's
+// in UGX; with lines in another currency, what they come to as quoted together in the company's currency
 function sheet_totals(frm, tables) {
 	const rows = lines_of(frm, tables);
 	if (!rows.length) {
@@ -527,16 +529,11 @@ function sheet_totals(frm, tables) {
 	const company = company_currency(frm);
 	const currencies = currencies_of(frm, rows);
 	const foreign = currencies.length > 1;
-	// beside the total in the company's currency, the same in each other currency of the lines, at the rate the Budget
-	// Summary uses: a UGX total also in USD
-	const rates = exchange_rates(frm);
-	const totals_in = currencies.filter((c) => c !== company && rates.has(c));
 	const line = (label, own, bold) =>
 		`<tr${bold ? ' class="bold"' : ""}><td>${label}</td>` +
 		currencies.map((c) => cell(money(in_currency(frm, own, c, "quoted_amount"), c))).join("") +
 		(foreign ? cell(money(quoted_in_company(frm, own), company)) : "") +
-		totals_in.map((c) => cell(money(quoted_in(frm, own, c, rates.get(c)), c))).join("") +
-		cell(money(total_of(own, "amount"), company), true) +
+		currencies.map((c) => cell(money(own_currency(frm, own, c, "amount"), c), true)).join("") +
 		`</tr>`;
 	const groups =
 		tables.length > 1
@@ -547,8 +544,7 @@ function sheet_totals(frm, tables) {
 		[tables.length > 1 ? __("Part") : __("System / Stage")],
 		...currencies.map((c) => [__("Amount as Quoted ({0})", [esc(c)]), true]),
 		...(foreign ? [[__("Total in {0}", [esc(company)]), true]] : []),
-		...totals_in.map((c) => [__("Total in {0}", [esc(c)]), true]),
-		[__("Without VAT ({0})", [esc(company)]), true],
+		...currencies.map((c) => [__("Without VAT ({0})", [esc(c)]), true]),
 	]);
 	return `<h6 class="text-muted" style="margin-top: 12px">${__("Sub Totals")}</h6>` + grid_table(head, body);
 }
@@ -646,9 +642,6 @@ function tax_totals(frm) {
 	);
 }
 
-// what a part of the estimate comes to: as quoted in each currency, and without VAT in the company's currency
-const part = (frm, rows) => ({ rows, quoted: (c) => in_currency(frm, rows, c, "quoted_amount"), amount: total_of(rows, "amount") });
-
 // the Budget Summary sheet: equipment and materials system by system with their suppliers, the origin, shipment
 // and taxes of the imported ones, then taxes and freight, installation costs and overheads, and the grand total,
 // contract value, project cost and profit
@@ -659,30 +652,30 @@ function budget_summary(frm, settings) {
 		return "";
 	}
 	const company = company_currency(frm);
-	const currencies = currencies_of(frm, all);
+	// every figure in its own currency: a USD line's amount, taxes and amount without VAT in USD, a UGX line's in UGX
+	const currencies = currencies_of(frm, [...all, ...goods]);
 	const foreign = currencies.length > 1;
 	// the rate used for each other currency of the estimate, or of the bid
 	const rates = exchange_rates(frm);
 	const bid_currency = frm.doctype === "Opportunity" ? frm.doc.currency : null;
-	// beside the total in the company's currency, the same in each other currency of the lines: a UGX total also in USD
-	const totals_in = currencies.filter((c) => c !== company && rates.has(c));
 	const distinct = (values) => [...new Set(values.filter(Boolean))].map(esc).join(", ");
-	const taxes_to_ura = (rows) => rows.reduce((sum, r) => sum + flt(r.total_tax) * (currency_of(frm, r) === company ? 1 : flt(r.exchange_rate) || 1), 0);
 	let number = 0;
+	// a row: its lines as quoted, the taxes of the imported goods it carries (taxed), and its lines without VAT with
+	// what those goods cost besides their price (costed: the insurance, duty and levy), each in its currency; with
+	// lines in another currency, what they come to as quoted together in the company's currency
 	const row = (label, rows, extra = {}, bold = false) => {
-		const sums = part(frm, rows);
+		const { taxed = [], costed = [] } = extra;
 		const style = bold ? ' style="font-weight: bold"' : "";
 		return (
 			`<tr${style}><td>${extra.no || ""}</td><td>${label}</td><td>${extra.supplier || ""}</td><td>${extra.country || ""}</td><td>${extra.shipment || ""}</td>` +
-			currencies.map((c) => cell(money(sums.quoted(c), c))).join("") +
+			currencies.map((c) => cell(money(in_currency(frm, rows, c, "quoted_amount"), c))).join("") +
 			(foreign ? cell(money(quoted_in_company(frm, rows), company)) : "") +
-			totals_in.map((c) => cell(money(quoted_in(frm, rows, c, rates.get(c)), c))).join("") +
-			cell(money(extra.taxes, company)) +
-			cell(money(sums.amount + flt(extra.cost), company)) +
+			currencies.map((c) => cell(money(in_currency(frm, taxed, c, "total_tax"), c))).join("") +
+			currencies.map((c) => cell(money(own_currency(frm, rows, c, "amount") + own_currency(frm, costed, c, "cost"), c))).join("") +
 			`</tr>`
 		);
 	};
-	const heading = (letter, label) => `<tr class="bold"><td>${letter}</td><td colspan="${6 + currencies.length + (foreign ? 1 : 0) + totals_in.length}">${label}</td></tr>`;
+	const heading = (letter, label) => `<tr class="bold"><td>${letter}</td><td colspan="${4 + 3 * currencies.length + (foreign ? 1 : 0)}">${label}</td></tr>`;
 	let body = "";
 	[
 		["A", __("Equipment"), "muhick_equipment"],
@@ -703,17 +696,17 @@ function budget_summary(frm, settings) {
 				supplier: distinct(own.map((r) => r.supplier)),
 				country: distinct(imported.map((r) => r.country_of_origin)),
 				shipment: distinct(imported.map((r) => r.mode_of_shipment)),
-				taxes: taxes_to_ura(imported),
+				taxed: imported,
 			});
 		});
-		body += row(__("Total Cost of {0}", [label]), rows, { taxes: table === "muhick_equipment" ? taxes_to_ura(goods) : 0 }, true);
+		body += row(__("Total Cost of {0}", [label]), rows, { taxed: table === "muhick_equipment" ? goods : [] }, true);
 	});
 	const freight = frm.doc.muhick_freight || [];
 	if (goods.length || freight.length) {
 		body += heading("C", __("Taxes and Freight"));
-		body += row(__("Insurance, Import Duty and Levy"), [], { no: 1, cost: total_of(goods, "cost") });
+		body += row(__("Insurance, Import Duty and Levy"), [], { no: 1, costed: goods });
 		body += row(__("Freight and Clearing"), freight, { no: 2, supplier: distinct(freight.map((r) => r.supplier)) });
-		body += row(__("Total Cost of {0}", [__("Taxes and Freight")]), freight, { cost: total_of(goods, "cost") }, true);
+		body += row(__("Total Cost of {0}", [__("Taxes and Freight")]), freight, { costed: goods }, true);
 	}
 	[
 		["D", __("Installation Costs"), [[__("Labour"), "muhick_labour"]]],
@@ -727,17 +720,16 @@ function budget_summary(frm, settings) {
 		body += row(__("Total Cost of {0}", [label]), parts.flatMap(([, table]) => frm.doc[table] || []), {}, true);
 	});
 	// every section together: each currency as quoted (the lines in USD added up in USD), the taxes and without VAT
-	body += row(__("Grand Total"), all, { taxes: taxes_to_ura(goods), cost: total_of(goods, "cost") }, true);
+	body += row(__("Grand Total"), all, { taxed: goods, costed: goods }, true);
 	const cost = total_of(all, "amount") + total_of(goods, "cost");
 	const quoted = quoted_in_company(frm, all);
-	const grand = quoted + goods.reduce((sum, r) => sum + (flt(r.insurance) + flt(r.total_tax)) * (currency_of(frm, r) === company ? 1 : flt(r.exchange_rate) || 1), 0);
+	const grand = quoted + goods.reduce((sum, r) => sum + (flt(r.insurance) + flt(r.total_tax)) * rate_of(frm, r), 0);
 	const head = heads([
 		[__("No.")], [__("Description")], [__("Supplier")], [__("Country of Origin")], [__("Mode of Shipment")],
 		...currencies.map((c) => [__("Amount ({0})", [esc(c)]), true]),
 		...(foreign ? [[__("Total in {0}", [esc(company)]), true]] : []),
-		...totals_in.map((c) => [__("Total in {0}", [esc(c)]), true]),
-		[__("Taxes to URA ({0})", [esc(company)]), true],
-		[__("Without VAT ({0})", [esc(company)]), true],
+		...currencies.map((c) => [__("Taxes to URA ({0})", [esc(c)]), true]),
+		...currencies.map((c) => [__("Without VAT ({0})", [esc(c)]), true]),
 	]);
 	// each figure in the company's currency and in every other currency of the estimate, or of the bid, at the rate used;
 	// the bid's price in its own currency is the bid's, not converted back

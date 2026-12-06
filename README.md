@@ -30,8 +30,8 @@ and certificates, retention, payments and the controls around them.
   and Freight, Labour, Preliminaries and Administrative, Budget Summary and Profitability (the tabs
   named as the workbook's sheets: Taxes, Administrative). Each table has the
   columns of its sheet (system, description, brand, unit, people, qty, rate, amount as quoted,
-  amount without VAT, supplier) and its sub totals by system under it (with lines in another currency,
-  also totalled in the company's currency and in that one). Every line's item or service
+  amount without VAT, supplier) and its sub totals by system under it, each currency in its own (with
+  another currency, also totalled in the company's). Every line's item or service
   (equipment, materials, labour, transport, commissions...) is picked from the item master (a Labour
   line's from the items that keep no stock) and brings its name, unit, brand, default cost code and
   price (the bid's lowest supplier quotation, else the
@@ -71,8 +71,9 @@ and certificates, retention, payments and the controls around them.
   own quotation, so every quote carries its bid's costs and margin.
 - The Budget Summary tab (equipment and materials system by system with their suppliers, the origin,
   shipment and taxes of the imported ones, then taxes and freight, installation costs and overheads,
-  the grand total, contract value, project cost and profit; with lines in another currency, each row's
-  total also in the company's currency and in that one) and the Profitability tab (the contract
+  the grand total, contract value, project cost and profit; each amount, tax and amount without VAT in
+  its own currency, a USD line's in USD and a UGX line's in UGX, and with lines in another currency each
+  row also totalled in the company's currency) and the Profitability tab (the contract
   value less each part without VAT, the margin and its percentage). The actions are under Cost
   Estimate at the top: lines from the BOQ, prices from the bid's supplier quotations, and Excel.
 - Estimates and budgets prepared in Excel: Download Excel gives a sheet per section and the Tax

@@ -806,21 +806,24 @@ def bid_budget(doc) -> dict:
 	def rate(row):
 		return 1 if currency(row) == company_currency else flt(row.exchange_rate) or 1
 
-	def part(rows, cost=0, **extra):
+	def part(rows, taxed=(), costed=(), **extra):
 		quoted = [sum(flt(r.quoted_amount) for r in rows if currency(r) == c) for c in currencies]
-		amount = sum(flt(r.amount) for r in rows) + flt(cost)
+		# without VAT in the company's currency, with the goods' cost besides their price: the profitability's
+		amount = sum(flt(r.amount) for r in rows) + sum(flt(g.cost) for g in costed)
 		# every currency together in the company's, at the lines' rates: a USD total also in UGX
 		in_company = sum(flt(r.quoted_amount) * rate(r) for r in rows)
-		# and in each other currency of the lines: its own lines as quoted, the rest through the company's currency at
-		# the rate used for it: a UGX total also in USD
-		in_others = [
-			sum(flt(r.quoted_amount) for r in rows if currency(r) == c)
-			+ sum(flt(r.quoted_amount) * rate(r) for r in rows if currency(r) != c) / rates[c]
-			for c in totals_in
+		# the taxes of the imported goods, and the lines without VAT with what the goods cost besides their price (the
+		# insurance, duty and levy), each in its own currency: a USD line's in USD, a UGX line's in UGX; an amount and a
+		# good's cost are kept in the company's currency, at the line's rate
+		taxes = [sum(flt(g.total_tax) for g in taxed if currency(g) == c) for c in currencies]
+		without_vat = [
+			sum(flt(r.amount) / rate(r) for r in rows if currency(r) == c)
+			+ sum(flt(g.cost) / rate(g) for g in costed if currency(g) == c)
+			for c in currencies
 		]
 		return {
-			"quoted": quoted, "in_company": in_company, "in_others": in_others, "amount": amount, "supplier": "", "country": "",
-			"shipment": "", "taxes": 0, **extra,
+			"quoted": quoted, "in_company": in_company, "taxes": taxes, "without_vat": without_vat, "amount": amount,
+			"supplier": "", "country": "", "shipment": "", **extra,
 		}
 
 	def stages(rows):
@@ -830,13 +833,14 @@ def bid_budget(doc) -> dict:
 	def joined(values):
 		return ", ".join(dict.fromkeys(v for v in values if v))
 
-	def taxes(rows):
-		return sum(flt(r.total_tax) * rate(r) for r in rows)
-
 	def amount_of(field):
 		return sum(flt(r.amount) for r in doc.get(field) or [])
 
-	currencies = sorted({currency(line) for line in lines} | {company_currency}, key=lambda c: (c == company_currency, c or ""))
+	# every figure in its own currency: a USD line's amount, taxes and amount without VAT in USD, a UGX line's in UGX
+	currencies = sorted(
+		{currency(line) for line in lines} | {currency(g) for g in goods} | {company_currency},
+		key=lambda c: (c == company_currency, c or ""),
+	)
 	# the rate used for each other currency of the estimate, or of the bid: the first a line has, else the bid's
 	rates = {}
 	for row in [*lines, *goods]:
@@ -845,8 +849,6 @@ def bid_budget(doc) -> dict:
 	bid_currency = doc.get("currency")
 	if bid_currency and bid_currency != company_currency:
 		rates.setdefault(bid_currency, flt(doc.conversion_rate) or 1)
-	# beside the total in the company's currency, the same in each other currency of the lines: a UGX total also in USD
-	totals_in = [c for c in currencies if c != company_currency and c in rates]
 	import_cost = sum(flt(g.cost) for g in goods)
 	blocks = []
 	for letter, field in (("A", "muhick_equipment"), ("B", "muhick_materials")):
@@ -861,19 +863,19 @@ def bid_budget(doc) -> dict:
 			imported = [g for g in goods if (g.stage or "") == stage] if equipment else []
 			items.append(
 				part(
-					own, name=stage or _("No stage"), supplier=joined(r.supplier for r in own), taxes=taxes(imported),
+					own, taxed=imported, name=stage or _("No stage"), supplier=joined(r.supplier for r in own),
 					country=joined(g.country_of_origin for g in imported), shipment=joined(g.mode_of_shipment for g in imported),
 				)
 			)
 		title = _(ESTIMATE_TABLES[field])
-		total = part(rows, name=_("Total Cost of {0}").format(title), taxes=taxes(goods) if equipment else 0)
+		total = part(rows, taxed=goods if equipment else (), name=_("Total Cost of {0}").format(title))
 		blocks.append({"letter": letter, "title": title, "items": items, "total": total})
 	if goods or freight:
 		items = [
-			part([], cost=import_cost, name=_("Insurance, Import Duty and Levy")),
+			part([], costed=goods, name=_("Insurance, Import Duty and Levy")),
 			part(freight, name=_("Freight and Clearing"), supplier=joined(r.supplier for r in freight)),
 		]
-		total = part(freight, cost=import_cost, name=_("Total Cost of {0}").format(_("Taxes and Freight")))
+		total = part(freight, costed=goods, name=_("Total Cost of {0}").format(_("Taxes and Freight")))
 		blocks.append({"letter": "C", "title": _("Taxes and Freight"), "items": items, "total": total})
 	for letter, title, parts in (
 		("D", _("Installation Costs"), (("muhick_labour", _("Labour")),)),
@@ -926,10 +928,9 @@ def bid_budget(doc) -> dict:
 		"currency": company_currency,
 		"currencies": currencies,
 		"foreign": len(currencies) > 1,
-		"totals_in": totals_in,
 		"blocks": blocks,
 		# every section together, each currency as quoted (the lines in USD added up in USD), the taxes and without VAT
-		"grand": part(lines, cost=import_cost, name=_("Grand Total"), taxes=taxes(goods)),
+		"grand": part(lines, taxed=goods, costed=goods, name=_("Grand Total")),
 		"grand_total": grand_total,
 		"rates": rates,
 		# a bid priced at another rate than the estimate's says so, as its margin then differs from currency to currency
