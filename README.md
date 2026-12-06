@@ -31,8 +31,9 @@ and certificates, retention, payments and the controls around them.
   named as the workbook's sheets: Taxes, Administrative). Each table has the
   columns of its sheet (system, description, brand, unit, people, qty, rate, amount as quoted,
   amount without VAT, supplier) and its sub totals by system under it. Every line's item or service
-  (equipment, materials, labour, transport, commissions...) is picked from the item master and brings
-  its name, unit, brand, default cost code and price (the bid's lowest supplier quotation, else the
+  (equipment, materials, labour, transport, commissions...) is picked from the item master (a Labour
+  line's from the items that keep no stock) and brings its name, unit, brand, default cost code and
+  price (the bid's lowest supplier quotation, else the
   last purchase price). A cost code is optional on the estimate and suggested from the item, the
   description or the tab; on the project budget every line needs one. Its lines are those
   of the project budget: a stage from the shared milestone list (the system or phase it is for), its

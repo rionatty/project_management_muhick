@@ -410,8 +410,8 @@ frappe.ui.form.on("Project Budget Line", {
 // ---------------------------------------------------------------- the sheets of an estimate or budget
 // An opportunity's estimate and a project's budget are laid out alike, as the business's budget workbook, with the
 // same tables under the same names: a tab per sheet, each table with the columns of its sheet (widths as set on
-// Project Budget Line), every line's item or service picked from the item master, its sub totals by system under
-// it, the tax computation, and the Budget Summary and Profitability tabs.
+// Project Budget Line), every line's item or service picked from the item master (labour from the items that keep
+// no stock), its sub totals by system under it, the tax computation, and the Budget Summary and Profitability tabs.
 const GOODS_COLUMNS = ["item_code", "description", "stage", "brand", "uom", "qty", "rate", "rate_includes_vat", "quoted_amount", "supplier"];
 const OVERHEAD_COLUMNS = ["item_code", "description", "uom", "qty", "rate", "contract_percent", "quoted_amount", "supplier", "stage"];
 const SHEET_COLUMNS = {
@@ -422,6 +422,8 @@ const SHEET_COLUMNS = {
 	muhick_preliminaries: OVERHEAD_COLUMNS,
 	muhick_administrative: OVERHEAD_COLUMNS,
 };
+// the tabs of services, whose lines pick from the items that keep no stock
+const SERVICE_TABLES = ["muhick_labour"];
 // each tab's totals, and the tables they add up
 const SHEET_TOTALS = {
 	muhick_equipment_totals: ["muhick_equipment"],
@@ -450,7 +452,9 @@ function setup_sheets(frm) {
 		// a budget is controlled by cost code, so its lines show theirs
 		field.grid.editable_fields = [...columns, ...(frm.doctype === "Project Budget" ? ["cost_code"] : [])].map((fieldname) => ({ fieldname }));
 		frm.set_query("cost_code", table, () => ({ filters: { disabled: 0 } }));
-		frm.set_query("item_code", table, () => ({ filters: { disabled: 0 } }));
+		frm.set_query("item_code", table, () => ({
+			filters: SERVICE_TABLES.includes(table) ? { disabled: 0, is_stock_item: 0 } : { disabled: 0 },
+		}));
 	});
 }
 
