@@ -51,7 +51,8 @@ and certificates, retention, payments and the controls around them.
   of the Item Tax Template on its item or item group, the one valid that day: a template line gives
   its own rate or marks the tax Not Applicable, and the settings name the account of each tax. A rate
   can still be changed on the row, with the origin and the shipment, and stays; Apply Current Rates puts today's on
-  an open bid. A row typed by hand stays. Local Taxes: every line of Equipment, Installation Materials,
+  an open bid. A row typed by hand stays; the table shows Stage and the sheet's columns in its order, the item
+  code on the row. Local Taxes: every line of Equipment, Installation Materials,
   Preliminaries and Administrative but the imported goods (and a Labour or freight line quoted with VAT), read
   only. A price quoted with VAT has it worked out (18 of every 118 at 18%); a price without VAT, or a share of
   the contract value, has it added at its item's rate (none when its Item Tax Template marks VAT Not Applicable),

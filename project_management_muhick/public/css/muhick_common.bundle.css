@@ -65,3 +65,10 @@
 	flex: 1 0 60px;
 	width: 60px;
 }
+
+/* Import Taxes: the Taxes sheet's columns, eight of them amounts, all in sight on a laptop's screen with Total Tax
+   (about 1,500px); an amount up to the hundreds of millions still reads whole */
+.frappe-control[data-fieldname="muhick_import_taxes"] .form-grid-container.column-limit-reached .form-grid .grid-static-col.col-xs-1:not(.sticky-grid-col):is([data-fieldtype="Currency"], :has(> input[data-fieldtype="Currency"])) {
+	flex: 1 0 115px;
+	width: 115px;
+}

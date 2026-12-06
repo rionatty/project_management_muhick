@@ -55,7 +55,6 @@
    "columns": 1,
    "fieldname": "item_code",
    "fieldtype": "Link",
-   "in_list_view": 1,
    "label": "Item",
    "options": "Item",
    "read_only_depends_on": "eval:doc.source_line"
@@ -242,7 +241,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-05 10:00:00.000000",
+ "modified": "2026-12-06 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Import Tax Line",
