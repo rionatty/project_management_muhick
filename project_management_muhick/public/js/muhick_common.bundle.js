@@ -501,6 +501,19 @@ const quoted_in_company = (frm, rows) =>
 // the rate used for it: a UGX total also in USD
 const quoted_in = (frm, rows, currency, rate) =>
 	in_currency(frm, rows, currency, "quoted_amount") + quoted_in_company(frm, rows.filter((r) => currency_of(frm, r) !== currency)) / rate;
+// the rate used for each other currency of the estimate, or of the bid: the first a line or an imported good has,
+// else the bid's own; the same for the sub totals under the tabs and the Budget Summary
+const exchange_rates = (frm) => {
+	const rates = new Map();
+	[...muhick.cost_lines.rows(frm), ...(frm.doc.muhick_import_taxes || [])].forEach(
+		(r) => muhick.cost_lines.foreign(frm, r) && flt(r.exchange_rate) && !rates.has(r.currency) && rates.set(r.currency, flt(r.exchange_rate))
+	);
+	const bid_currency = frm.doctype === "Opportunity" ? frm.doc.currency : null;
+	if (bid_currency && bid_currency !== company_currency(frm) && !rates.has(bid_currency)) {
+		rates.set(bid_currency, flt(frm.doc.conversion_rate) || 1);
+	}
+	return rates;
+};
 // the estimate's lines of some tables
 const lines_of = (frm, tables) => tables.flatMap((table) => frm.doc[table] || []);
 
@@ -514,10 +527,15 @@ function sheet_totals(frm, tables) {
 	const company = company_currency(frm);
 	const currencies = currencies_of(frm, rows);
 	const foreign = currencies.length > 1;
+	// beside the total in the company's currency, the same in each other currency of the lines, at the rate the Budget
+	// Summary uses: a UGX total also in USD
+	const rates = exchange_rates(frm);
+	const totals_in = currencies.filter((c) => c !== company && rates.has(c));
 	const line = (label, own, bold) =>
 		`<tr${bold ? ' class="bold"' : ""}><td>${label}</td>` +
 		currencies.map((c) => cell(money(in_currency(frm, own, c, "quoted_amount"), c))).join("") +
 		(foreign ? cell(money(quoted_in_company(frm, own), company)) : "") +
+		totals_in.map((c) => cell(money(quoted_in(frm, own, c, rates.get(c)), c))).join("") +
 		cell(money(total_of(own, "amount"), company), true) +
 		`</tr>`;
 	const groups =
@@ -529,6 +547,7 @@ function sheet_totals(frm, tables) {
 		[tables.length > 1 ? __("Part") : __("System / Stage")],
 		...currencies.map((c) => [__("Amount as Quoted ({0})", [esc(c)]), true]),
 		...(foreign ? [[__("Total in {0}", [esc(company)]), true]] : []),
+		...totals_in.map((c) => [__("Total in {0}", [esc(c)]), true]),
 		[__("Without VAT ({0})", [esc(company)]), true],
 	]);
 	return `<h6 class="text-muted" style="margin-top: 12px">${__("Sub Totals")}</h6>` + grid_table(head, body);
@@ -642,13 +661,9 @@ function budget_summary(frm, settings) {
 	const company = company_currency(frm);
 	const currencies = currencies_of(frm, all);
 	const foreign = currencies.length > 1;
-	// the rate used for each other currency of the estimate, or of the bid: the first a line has, else the bid's
-	const rates = new Map();
-	[...all, ...goods].forEach((r) => muhick.cost_lines.foreign(frm, r) && flt(r.exchange_rate) && !rates.has(r.currency) && rates.set(r.currency, flt(r.exchange_rate)));
+	// the rate used for each other currency of the estimate, or of the bid
+	const rates = exchange_rates(frm);
 	const bid_currency = frm.doctype === "Opportunity" ? frm.doc.currency : null;
-	if (bid_currency && bid_currency !== company && !rates.has(bid_currency)) {
-		rates.set(bid_currency, flt(frm.doc.conversion_rate) || 1);
-	}
 	// beside the total in the company's currency, the same in each other currency of the lines: a UGX total also in USD
 	const totals_in = currencies.filter((c) => c !== company && rates.has(c));
 	const distinct = (values) => [...new Set(values.filter(Boolean))].map(esc).join(", ");
@@ -714,7 +729,7 @@ function budget_summary(frm, settings) {
 	// every section together: each currency as quoted (the lines in USD added up in USD), the taxes and without VAT
 	body += row(__("Grand Total"), all, { taxes: taxes_to_ura(goods), cost: total_of(goods, "cost") }, true);
 	const cost = total_of(all, "amount") + total_of(goods, "cost");
-	const quoted = all.reduce((sum, r) => sum + flt(r.quoted_amount) * (currency_of(frm, r) === company ? 1 : flt(r.exchange_rate) || 1), 0);
+	const quoted = quoted_in_company(frm, all);
 	const grand = quoted + goods.reduce((sum, r) => sum + (flt(r.insurance) + flt(r.total_tax)) * (currency_of(frm, r) === company ? 1 : flt(r.exchange_rate) || 1), 0);
 	const head = heads([
 		[__("No.")], [__("Description")], [__("Supplier")], [__("Country of Origin")], [__("Mode of Shipment")],

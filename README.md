@@ -30,7 +30,8 @@ and certificates, retention, payments and the controls around them.
   and Freight, Labour, Preliminaries and Administrative, Budget Summary and Profitability (the tabs
   named as the workbook's sheets: Taxes, Administrative). Each table has the
   columns of its sheet (system, description, brand, unit, people, qty, rate, amount as quoted,
-  amount without VAT, supplier) and its sub totals by system under it. Every line's item or service
+  amount without VAT, supplier) and its sub totals by system under it (with lines in another currency,
+  also totalled in the company's currency and in that one). Every line's item or service
   (equipment, materials, labour, transport, commissions...) is picked from the item master (a Labour
   line's from the items that keep no stock) and brings its name, unit, brand, default cost code and
   price (the bid's lowest supplier quotation, else the
