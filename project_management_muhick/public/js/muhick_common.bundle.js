@@ -662,12 +662,12 @@ function budget_summary(frm, settings) {
 	let number = 0;
 	// a row: its lines as quoted, the taxes of the imported goods it carries (taxed), and its lines without VAT with
 	// what those goods cost besides their price (costed: the insurance, duty and levy), each in its currency; with
-	// lines in another currency, what they come to as quoted together in the company's currency
-	const row = (label, rows, extra = {}, bold = false) => {
+	// lines in another currency, what they come to as quoted together in the company's currency; a total's kind colours
+	// it as the workbook does (muhick-total, muhick-grand)
+	const row = (label, rows, extra = {}, kind = "") => {
 		const { taxed = [], costed = [] } = extra;
-		const style = bold ? ' style="font-weight: bold"' : "";
 		return (
-			`<tr${style}><td>${extra.no || ""}</td><td>${label}</td><td>${extra.supplier || ""}</td><td>${extra.country || ""}</td><td>${extra.shipment || ""}</td>` +
+			`<tr${kind ? ` class="${kind}"` : ""}><td>${extra.no || ""}</td><td>${label}</td><td>${extra.supplier || ""}</td><td>${extra.country || ""}</td><td>${extra.shipment || ""}</td>` +
 			currencies.map((c) => cell(money(in_currency(frm, rows, c, "quoted_amount"), c))).join("") +
 			(foreign ? cell(money(quoted_in_company(frm, rows), company)) : "") +
 			currencies.map((c) => cell(money(in_currency(frm, taxed, c, "total_tax"), c))).join("") +
@@ -675,7 +675,7 @@ function budget_summary(frm, settings) {
 			`</tr>`
 		);
 	};
-	const heading = (letter, label) => `<tr class="bold"><td>${letter}</td><td colspan="${4 + 3 * currencies.length + (foreign ? 1 : 0)}">${label}</td></tr>`;
+	const heading = (letter, label) => `<tr class="muhick-section"><td>${letter}</td><td colspan="${4 + 3 * currencies.length + (foreign ? 1 : 0)}">${label}</td></tr>`;
 	let body = "";
 	[
 		["A", __("Equipment"), "muhick_equipment"],
@@ -699,14 +699,14 @@ function budget_summary(frm, settings) {
 				taxed: imported,
 			});
 		});
-		body += row(__("Total Cost of {0}", [label]), rows, { taxed: table === "muhick_equipment" ? goods : [] }, true);
+		body += row(__("Total Cost of {0}", [label]), rows, { taxed: table === "muhick_equipment" ? goods : [] }, "muhick-total");
 	});
 	const freight = frm.doc.muhick_freight || [];
 	if (goods.length || freight.length) {
 		body += heading("C", __("Taxes and Freight"));
 		body += row(__("Insurance, Import Duty and Levy"), [], { no: 1, costed: goods });
 		body += row(__("Freight and Clearing"), freight, { no: 2, supplier: distinct(freight.map((r) => r.supplier)) });
-		body += row(__("Total Cost of {0}", [__("Taxes and Freight")]), freight, { costed: goods }, true);
+		body += row(__("Total Cost of {0}", [__("Taxes and Freight")]), freight, { costed: goods }, "muhick-total");
 	}
 	[
 		["D", __("Installation Costs"), [[__("Labour"), "muhick_labour"]]],
@@ -717,10 +717,10 @@ function budget_summary(frm, settings) {
 		}
 		body += heading(letter, label);
 		parts.forEach(([name, table], i) => (body += row(name, frm.doc[table] || [], { no: i + 1 })));
-		body += row(__("Total Cost of {0}", [label]), parts.flatMap(([, table]) => frm.doc[table] || []), {}, true);
+		body += row(__("Total Cost of {0}", [label]), parts.flatMap(([, table]) => frm.doc[table] || []), {}, "muhick-total");
 	});
 	// every section together: each currency as quoted (the lines in USD added up in USD), the taxes and without VAT
-	body += row(__("Grand Total"), all, { taxed: goods, costed: goods }, true);
+	body += row(__("Grand Total"), all, { taxed: goods, costed: goods }, "muhick-grand");
 	const cost = total_of(all, "amount") + total_of(goods, "cost");
 	const quoted = quoted_in_company(frm, all);
 	const grand = quoted + goods.reduce((sum, r) => sum + (flt(r.insurance) + flt(r.total_tax)) * rate_of(frm, r), 0);
@@ -770,12 +770,16 @@ function budget_summary(frm, settings) {
 					`</tr>`
 			)
 			.join("") +
-		(contract ? `<tr><td><b>${__("% Profit")}</b></td><td class="text-right" colspan="${span}"><b>${flt(((contract - cost) / contract) * 100, 1)}%</b></td></tr>` : "") +
+		(contract ? `<tr class="muhick-profit"><td><b>${__("% Profit")}</b></td><td class="text-right" colspan="${span}"><b>${flt(((contract - cost) / contract) * 100, 1)}%</b></td></tr>` : "") +
 		(others.length
 			? `<tr><td>${__("Exchange rates used")}</td><td class="text-right" colspan="${span}">${others.map(([c, rate]) => `${esc(c)} 1 = ${format_currency(rate, company)}`).join("; ")}${bid_rate_note}</td></tr>`
 			: "");
 	const summary_head = heads([[""], [__("Amount ({0})", [esc(company)]), true], ...others.map(([c]) => [__("Equivalent ({0})", [esc(c)]), true])]);
-	return grid_table(head, body) + `<table class="table table-bordered table-condensed" style="width: auto"><thead><tr>${summary_head}</tr></thead><tbody>${summary}</tbody></table>`;
+	return (
+		`<div class="muhick-budget-summary">` +
+		grid_table(head, body) +
+		`<table class="table table-bordered table-condensed" style="width: auto"><thead><tr>${summary_head}</tr></thead><tbody>${summary}</tbody></table></div>`
+	);
 }
 
 // the Profitability sheet: the contract value without VAT, less the estimate part by part without VAT, the
