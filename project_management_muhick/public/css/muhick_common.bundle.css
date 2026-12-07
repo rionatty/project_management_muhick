@@ -73,28 +73,34 @@
 	width: 115px;
 }
 
-/* the Budget Summary in the colours of the business's budget workbook: amber headings, yellow sections, light red
-   section totals, a turquoise grand total and a yellow % profit, the text dark on them in either theme */
-.muhick-budget-summary .table > thead > tr > th {
+/* the Budget Summary and Profitability tabs in the colours of the business's budget workbook: amber headings,
+   yellow sections, light red section totals, a turquoise grand total (on Profitability the project's expenses),
+   the profit yellow and the % margin light blue, the text dark on them in either theme */
+:is(.muhick-budget-summary, .muhick-profitability) .table > thead > tr > th {
 	background-color: var(--amber-300, #f5d261);
 	color: var(--gray-900, #171717);
 }
 
-.muhick-budget-summary .table > tbody > tr:is(.muhick-section, .muhick-profit) > td {
+:is(.muhick-budget-summary, .muhick-profitability) .table > tbody > tr:is(.muhick-section, .muhick-profit) > td {
 	background-color: var(--yellow-200, #f7e9a8);
 	color: var(--gray-900, #171717);
 }
 
-.muhick-budget-summary .table > tbody > tr.muhick-total > td {
+:is(.muhick-budget-summary, .muhick-profitability) .table > tbody > tr.muhick-total > td {
 	background-color: var(--red-300, #f9c6c6);
 	color: var(--gray-900, #171717);
 }
 
-.muhick-budget-summary .table > tbody > tr.muhick-grand > td {
+:is(.muhick-budget-summary, .muhick-profitability) .table > tbody > tr.muhick-grand > td {
 	background-color: var(--teal-300, #97ded4);
 	color: var(--gray-900, #171717);
 }
 
-.muhick-budget-summary .table > tbody > tr:is(.muhick-section, .muhick-total, .muhick-grand) > td {
+:is(.muhick-budget-summary, .muhick-profitability) .table > tbody > tr.muhick-margin > td {
+	background-color: var(--blue-300, #c9e7fc);
+	color: var(--gray-900, #171717);
+}
+
+:is(.muhick-budget-summary, .muhick-profitability) .table > tbody > tr:is(.muhick-section, .muhick-total, .muhick-grand, .muhick-profit, .muhick-margin) > td {
 	font-weight: bold;
 }

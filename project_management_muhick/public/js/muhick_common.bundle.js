@@ -780,7 +780,8 @@ function budget_summary(frm, settings) {
 }
 
 // the Profitability sheet: the contract value without VAT, less the estimate part by part without VAT, the
-// equipment and materials system by system, and the margin and its percentage
+// equipment and materials system by system, and the margin and its percentage; coloured as the Budget Summary,
+// the project's expenses as its grand total, the margin and its percentage as on the workbook's sheet
 function profitability(frm) {
 	const all = muhick.cost_lines.rows(frm);
 	const goods = frm.doc.muhick_import_taxes || [];
@@ -797,10 +798,10 @@ function profitability(frm) {
 		if (!shown.length) {
 			return;
 		}
-		body += `<tr class="bold"><td></td><td>${label}</td><td></td></tr>`;
+		body += `<tr class="muhick-section"><td></td><td>${label}</td><td></td></tr>`;
 		shown.forEach(([name, amount], i) => (body += `<tr><td>${i + 1}</td><td>${name}</td>${cell(money(amount, company))}</tr>`));
 		const subtotal = shown.reduce((sum, [, amount]) => sum + flt(amount), 0);
-		body += `<tr><td></td><td><i>${__("Sub-Total")}</i></td>${cell(money(subtotal, company), true)}</tr>`;
+		body += `<tr class="muhick-total"><td></td><td><i>${__("Sub-Total")}</i></td>${cell(money(subtotal, company), true)}</tr>`;
 		expenses += subtotal;
 	};
 	const by_stage = (table) => {
@@ -820,12 +821,12 @@ function profitability(frm) {
 		[__("Preliminaries"), total_of(frm.doc.muhick_preliminaries || [], "amount")],
 		[__("Administrative Costs"), total_of(frm.doc.muhick_administrative || [], "amount")],
 	]);
-	body += `<tr class="bold"><td></td><td>${__("Sub-Total Project Expenses, without VAT")}</td>${cell(money(expenses, company))}</tr>`;
+	body += `<tr class="muhick-grand"><td></td><td>${__("Sub-Total Project Expenses, without VAT")}</td>${cell(money(expenses, company))}</tr>`;
 	if (contract) {
-		body += `<tr class="bold"><td></td><td>${__("Profit Margin")}</td>${cell(format_currency(contract - expenses, company))}</tr>`;
-		body += `<tr class="bold"><td></td><td>${__("% Margin")}</td>${cell(`${flt(((contract - expenses) / contract) * 100, 1)}%`)}</tr>`;
+		body += `<tr class="muhick-profit"><td></td><td>${__("Profit Margin")}</td>${cell(format_currency(contract - expenses, company))}</tr>`;
+		body += `<tr class="muhick-margin"><td></td><td>${__("% Margin")}</td>${cell(`${flt(((contract - expenses) / contract) * 100, 1)}%`)}</tr>`;
 	}
-	return grid_table(heads([[__("No.")], [__("Details")], [__("Amount ({0})", [esc(company)]), true]]), body);
+	return `<div class="muhick-profitability">${grid_table(heads([[__("No.")], [__("Details")], [__("Amount ({0})", [esc(company)]), true]]), body)}</div>`;
 }
 
 // an imported good's taxes, as the business's tax computation works them out (see calc.import_taxes)
