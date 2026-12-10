@@ -2,6 +2,11 @@
 // For license information, please see license.txt
 
 frappe.ui.form.on("Lead", {
+	setup(frm) {
+		// the business's own types of work, one or several; "Sales" stays only as ERPNext's fallback
+		frm.set_query("muhick_types_of_work", () => ({ filters: { name: ["!=", "Sales"] } }));
+	},
+
 	refresh(frm) {
 		// the organisation is what is mandatory; its contact person may not be known yet
 		frm.set_df_property("first_name", "reqd", 0);

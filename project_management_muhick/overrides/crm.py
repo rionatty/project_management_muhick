@@ -51,7 +51,18 @@ PART_ORDER = {part: i for i, (_field, part) in enumerate(BID_PARTS)}
 SECURITY_RUNNING = ("Requested", "Active")
 
 
+def set_main_type_of_work(doc, field):
+	"""The first of the types of work chosen, in the standard field the lists, filters and standard reports read
+	(hidden, as the Main Type of Work). The lead's is a list of its own and keeps the first type on it."""
+	types = [r.opportunity_type for r in doc.get("muhick_types_of_work") or [] if r.opportunity_type]
+	df = doc.meta.get_field(field)
+	if df and df.fieldtype == "Select":
+		types = [kind for kind in types if kind in (df.options or "").split("\n")]
+	doc.set(field, types[0] if types else None)
+
+
 def validate_lead(doc, method=None):
+	set_main_type_of_work(doc, "request_type")
 	if not doc.has_value_changed("qualification_status"):
 		return
 	before = doc.get_doc_before_save()
@@ -74,6 +85,7 @@ def validate_opportunity(doc, method=None):
 					doc.party_name
 				)
 			)
+	set_main_type_of_work(doc, "opportunity_type")
 	if doc.get("items"):
 		doc.opportunity_amount = flt(doc.total)
 		doc.base_opportunity_amount = flt(doc.total) * flt(doc.conversion_rate or 1)

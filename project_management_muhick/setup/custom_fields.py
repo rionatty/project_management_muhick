@@ -17,6 +17,12 @@ TYPES_OF_WORK = ["Works", "Supply and Install", "Supply Only", "Maintenance / Se
 REQUIREMENTS = dict(
 	fieldname="muhick_requirements", label="Requirements", fieldtype="Table", options="Client Requirement",
 )
+# the types of work of a lead or an opportunity, one or several, under the same name on both so ERPNext copies them
+# from the lead; the first one chosen goes in the standard field (the Main Type of Work, hidden), which the lists,
+# filters and standard reports read
+TYPES_OF_WORK_FIELD = dict(
+	fieldname="muhick_types_of_work", label="Type of Work", fieldtype="Table MultiSelect", options="Opportunity Type Detail",
+)
 # the stage (milestone) of a priced line; the same field on the opportunity, quotation and sales order
 # lines, so ERPNext carries it from one to the next, and the project's BOQ takes it as its milestone
 STAGE = dict(
@@ -356,6 +362,7 @@ CUSTOM_FIELDS = {
 	+ _chain(
 		"request_type",
 		[
+			dict(TYPES_OF_WORK_FIELD),
 			_sec("muhick_requirement_section"),
 			dict(REQUIREMENTS),
 			_sec("muhick_financial_section"),
@@ -376,6 +383,7 @@ CUSTOM_FIELDS = {
 	# whose fields have the same names; a loss is recorded with ERPNext's lost reasons and competitors.
 	"Opportunity": [
 		_ro("muhick_stage_since", "In This Status Since", "Date", insert_after="sales_stage"),
+		dict(TYPES_OF_WORK_FIELD, reqd=1, insert_after="opportunity_type"),
 	]
 	# the opportunity's milestones from the lead to the project, each carrying a weight, and its progress
 	+ _chain(
@@ -537,7 +545,7 @@ CUSTOM_FIELDS = {
 LEAD_ORDER = [
 	"naming_series", "company_name", "type", "market_segment",
 	"column_break_1", "muhick_company_email", "phone", "website", "city",
-	"col_break123", "request_type", "utm_source", "customer", "lead_owner", "status",
+	"col_break123", "muhick_types_of_work", "request_type", "utm_source", "customer", "lead_owner", "status",
 	"muhick_requirement_section", "muhick_requirements", "muhick_financial_section", "muhick_financial_requirements",
 	"contact_info_tab", "salutation", "first_name", "middle_name", "last_name", "job_title", "gender",
 	"column_break_20", "mobile_no", "whatsapp_no", "phone_ext",
@@ -560,7 +568,7 @@ LEAD_ORDER = [
 # Bid tab
 OPPORTUNITY_ORDER = [
 	"naming_series", "opportunity_from", "party_name", "customer_name", "status",
-	"column_break0", "opportunity_type", "utm_source", "opportunity_owner",
+	"column_break0", "muhick_types_of_work", "opportunity_type", "utm_source", "opportunity_owner",
 	"column_break_10", "transaction_date", "muhick_progress", "probability",
 	"muhick_milestones_section", "muhick_milestones",
 	"organization_details_section", "no_of_employees", "annual_revenue", "customer_group",
@@ -629,7 +637,9 @@ PROPERTY_SETTERS = (
 	("Lead", "type", "options", "\nClient\nMain Contractor\nConsultant", "Text"),
 	("Lead", "type", "description", "", "Text"),
 	("Lead", "market_segment", "label", "Sector", "Data"),
-	("Lead", "request_type", "label", "Type of Work", "Data"),
+	# the types of work are chosen in their own table, one or several; this keeps the first, which the list shows
+	("Lead", "request_type", "label", "Main Type of Work", "Data"),
+	("Lead", "request_type", "hidden", "1", "Check"),
 	("Lead", "request_type", "options", "\n" + "\n".join(TYPES_OF_WORK), "Text"),
 	# ERPNext's own condition looks at a field that no longer exists
 	("Lead", "customer", "depends_on", "eval:doc.utm_source=='Existing Customer'", "Code"),
@@ -665,8 +675,11 @@ PROPERTY_SETTERS = (
 	("Opportunity", None, "field_order", json.dumps(OPPORTUNITY_ORDER), "Data"),
 	("Opportunity", "customer_name", "hidden", "0", "Check"),
 	("Opportunity", "customer_name", "label", "Organisation", "Data"),
-	("Opportunity", "opportunity_type", "label", "Type of Work", "Data"),
-	("Opportunity", "opportunity_type", "reqd", "1", "Check"),
+	# the types of work are chosen in their own table, one or several, which is mandatory; this keeps the first,
+	# which the list and the standard reports read
+	("Opportunity", "opportunity_type", "label", "Main Type of Work", "Data"),
+	("Opportunity", "opportunity_type", "reqd", "0", "Check"),
+	("Opportunity", "opportunity_type", "hidden", "1", "Check"),
 	("Opportunity", "opportunity_owner", "label", "Sales Engineer", "Data"),
 	("Opportunity", "sales_stage", "default", "Qualified", "Text"),
 	# two statuses, each moving by itself: the bid status (the sales stage) follows the tender, the

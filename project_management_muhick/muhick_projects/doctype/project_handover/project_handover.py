@@ -152,8 +152,10 @@ def make_from_sales_order(source_name: str):
 
 
 def take_from_bid(doc, bid):
-	if bid.opportunity_type in (doc.meta.get_field("project_category").options or "").split("\n"):
-		doc.project_category = bid.opportunity_type
+	# the project's category: the first of the bid's types of work that is one
+	categories = (doc.meta.get_field("project_category").options or "").split("\n")
+	kinds = [r.opportunity_type for r in bid.get("muhick_types_of_work") or []] or [bid.opportunity_type]
+	doc.project_category = next((kind for kind in kinds if kind and kind in categories), doc.project_category)
 	for row in bid.get("muhick_requirements") or []:
 		doc.append("requirements", {"requirement": row.requirement, "compliance": row.compliance, "remarks": row.remarks})
 	kinds = requirement_kinds(bid.get("muhick_financial_requirements"))

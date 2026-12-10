@@ -9,8 +9,8 @@ frappe.ui.form.on("Opportunity", {
 		frm.set_query("milestone", "muhick_milestones", () => ({ filters: { disabled: 0 } }));
 		muhick.sheets.setup(frm);
 		setup_boq(frm);
-		// "Sales" stays only as ERPNext's fallback; the types of work are the business's own
-		frm.set_query("opportunity_type", () => ({ filters: { name: ["!=", "Sales"] } }));
+		// "Sales" stays only as ERPNext's fallback; the types of work are the business's own, one or several
+		frm.set_query("muhick_types_of_work", () => ({ filters: { name: ["!=", "Sales"] } }));
 		// from a qualified lead or an existing customer, not from a prospect
 		frm.set_query("opportunity_from", () => ({ filters: { name: ["in", ["Lead", "Customer"]] } }));
 	},
@@ -20,14 +20,16 @@ frappe.ui.form.on("Opportunity", {
 			return;
 		}
 		follow_milestone_list(frm);
-		// instead of ERPNext's "Sales", the type of work comes from the lead or is chosen
+		// instead of ERPNext's "Sales", the types of work come from the lead or are chosen: made from the lead they
+		// come with it, opened on a lead they are taken from it
 		if (frm.doc.opportunity_type === undefined) {
 			frm.doc.opportunity_type = "";
 		}
-		if (frm.doc.opportunity_from === "Lead" && frm.doc.party_name && !frm.doc.opportunity_type) {
-			frappe.db.get_value("Lead", frm.doc.party_name, "request_type").then((r) => {
-				if (r.message && r.message.request_type) {
-					frm.set_value("opportunity_type", r.message.request_type);
+		if (frm.doc.opportunity_from === "Lead" && frm.doc.party_name && !(frm.doc.muhick_types_of_work || []).length) {
+			frappe.db.get_doc("Lead", frm.doc.party_name).then((lead) => {
+				const types = (lead.muhick_types_of_work || []).map((r) => ({ opportunity_type: r.opportunity_type }));
+				if (types.length) {
+					frm.set_value("muhick_types_of_work", types);
 				}
 			});
 		}

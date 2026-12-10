@@ -319,14 +319,16 @@ and certificates, retention, payments and the controls around them.
 **Sales and bids**
 
 - A lead screen laid out for the business, where every lead is an organisation: the organisation,
-  lead type (client, main contractor or consultant), sector, type of work, source and the sales
-  engineer who runs it come first, then the client's requirements and the bid's financial
+  lead type (client, main contractor or consultant), sector, type of work (one or several), source and
+  the sales engineer who runs it come first, then the client's requirements and the bid's financial
   requirements (bid security, bid documents, site visit and the like) as lines, the contact person
   and the go / no-go
   decision: the submission deadline, any site visit and the money needed, then Qualified or Not
   Pursued with the reason. Only the Head of Sales decides, and the lead records who decided and when.
 - Only a qualified lead becomes an opportunity. The opportunity reads the same way and takes over the
-  lead's details; its type of work is the business's own in place of ERPNext's sample list.
+  lead's details; its types of work, one or several, are the business's own in place of ERPNext's
+  sample list and come over from the lead. The first one chosen is the main type, which the list and
+  the standard reports show.
 - Two statuses, each moving by itself. The Opportunity Status (ERPNext's own status) is where the sale
   stands: Open while it is pursued, Won once its outcome report is approved, then Quotation and
   Converted as the quotation and the sales order follow, or Lost or Closed. It is the tag at the top of

@@ -30,6 +30,9 @@
 	{{ add_header(1, 1, doc, letter_head, no_letterhead, footer, print_settings, print_heading_template) }}
 
 	<h3>{{ _("Bid Budget") }}</h3>
+	{#- its types of work in the order chosen; one from before has only its main type -#}
+	{%- set types_of_work = (doc.get("muhick_types_of_work") or []) | map(attribute="opportunity_type") | select | list
+		or ([doc.opportunity_type] if doc.opportunity_type else []) %}
 	<table class="facts">
 		<tr>
 			<td>{{ _("Bid") }}: <b>{{ doc.name }}</b></td>
@@ -37,7 +40,7 @@
 		</tr>
 		<tr>
 			<td>{{ _("Tender Reference") }}: {{ doc.muhick_tender_reference or "" }}</td>
-			<td>{{ _("Type of Work") }}: {{ _(doc.opportunity_type) if doc.opportunity_type else "" }}</td>
+			<td>{{ _("Type of Work") }}: {% for kind in types_of_work %}{{ _(kind) }}{{ ", " if not loop.last }}{% endfor %}</td>
 		</tr>
 		<tr>
 			<td>{{ _("Date") }}: {{ frappe.utils.format_date(frappe.utils.today()) }}</td>

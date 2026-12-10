@@ -19,7 +19,7 @@ def execute(filters=None):
 	columns = [
 		{"fieldname": "name", "label": _("Bid"), "fieldtype": "Link", "options": "Opportunity", "width": 140},
 		{"fieldname": "customer_name", "label": _("Organisation"), "fieldtype": "Data", "width": 200},
-		{"fieldname": "opportunity_type", "label": _("Type of Work"), "fieldtype": "Data", "width": 140},
+		{"fieldname": "types_of_work", "label": _("Type of Work"), "fieldtype": "Data", "width": 180},
 		{"fieldname": "opportunity_owner", "label": _("Sales Engineer"), "fieldtype": "Link", "options": "User", "width": 160},
 		{"fieldname": "status", "label": _("Opportunity Status"), "fieldtype": "Data", "width": 120},
 		{"fieldname": "sales_stage", "label": _("Bid Status"), "fieldtype": "Data", "width": 150},
@@ -53,14 +53,14 @@ def execute(filters=None):
 	if filters.from_date and filters.to_date:
 		conditions["transaction_date"] = ("between", [filters.from_date, filters.to_date])
 	computed = (
-		"days_in_status", "documents_ready", "acknowledged", "late", "days_waiting", "gross_margin", "bid_cost", "project",
-		"security_status", "outcome_report", "outcome",
+		"types_of_work", "days_in_status", "documents_ready", "acknowledged", "late", "days_waiting", "gross_margin", "bid_cost",
+		"project", "security_status", "outcome_report", "outcome",
 	)
 	bids = frappe.get_all(
 		"Opportunity",
 		filters=conditions,
 		fields=[c["fieldname"] for c in columns if c["fieldname"] not in computed]
-		+ ["muhick_stage_since", "muhick_outcome_notes", "order_lost_reason", "muhick_acknowledgement"],
+		+ ["opportunity_type", "muhick_stage_since", "muhick_outcome_notes", "order_lost_reason", "muhick_acknowledgement"],
 		order_by="transaction_date desc",
 	)
 	if not bids:
@@ -91,6 +91,15 @@ def execute(filters=None):
 			as_list=True,
 		)
 	)
+	# each bid's types of work in the order chosen; one from before has only its main type
+	types = defaultdict(list)
+	for row in frappe.get_all(
+		"Opportunity Type Detail",
+		filters={"parent": ("in", names), "parenttype": "Opportunity", "parentfield": "muhick_types_of_work"},
+		fields=["parent", "opportunity_type"],
+		order_by="idx asc",
+	):
+		types[row.parent].append(row.opportunity_type)
 	# documents ready of those on each bid's checklist
 	checklist = defaultdict(lambda: [0, 0])
 	for row in frappe.get_all(
@@ -100,6 +109,7 @@ def execute(filters=None):
 		checklist[row.parent][0] += 1 if row.status == "Ready" else 0
 	today = getdate(nowdate())
 	for b in bids:
+		b.types_of_work = ", ".join(types.get(b.name) or ([b.opportunity_type] if b.opportunity_type else []))
 		b.days_in_status = date_diff(today, getdate(b.muhick_stage_since)) if b.muhick_stage_since else None
 		if b.name in checklist:
 			b.documents_ready = _("{0} of {1}").format(*checklist[b.name])
