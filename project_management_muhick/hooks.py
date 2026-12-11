@@ -251,5 +251,6 @@ scheduler_events = {
 		"project_management_muhick.muhick_projects.budget_engine.refresh_all_budgets",
 		"project_management_muhick.utils.reminders.send_daily_reminders",
 		"project_management_muhick.overrides.crm.refresh_bid_statuses",
+		"project_management_muhick.muhick_projects.procurement_plans.draft_due_requests",
 	],
 }

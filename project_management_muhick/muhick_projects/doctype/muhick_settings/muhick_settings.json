@@ -95,6 +95,11 @@
   "column_break_10",
   "phase_alert_days",
   "show_purchase_orders_to_project_managers",
+  "plan_requests_section",
+  "draft_plan_requests",
+  "local_request_days",
+  "import_request_days",
+  "subcontract_rfq_days",
   "supplier_onboarding_requirements_section",
   "supplier_onboarding_checklist",
   "payments_section",
@@ -627,6 +632,41 @@
    "label": "Project Managers Can Open Purchase Orders"
   },
   {
+   "fieldname": "plan_requests_section",
+   "fieldtype": "Section Break",
+   "label": "Requests from the Activity Plan"
+  },
+  {
+   "default": "1",
+   "fieldname": "draft_plan_requests",
+   "fieldtype": "Check",
+   "label": "Draft Requests from the Activity Plan"
+  },
+  {
+   "default": "14",
+   "depends_on": "draft_plan_requests",
+   "fieldname": "local_request_days",
+   "fieldtype": "Int",
+   "label": "Draft Local Requests (Days Before Order By)",
+   "non_negative": 1
+  },
+  {
+   "default": "30",
+   "depends_on": "draft_plan_requests",
+   "fieldname": "import_request_days",
+   "fieldtype": "Int",
+   "label": "Draft Import Requests (Days Before Order By)",
+   "non_negative": 1
+  },
+  {
+   "default": "30",
+   "depends_on": "draft_plan_requests",
+   "fieldname": "subcontract_rfq_days",
+   "fieldtype": "Int",
+   "label": "Draft Subcontract RFQs (Days Before Engage By)",
+   "non_negative": 1
+  },
+  {
    "fieldname": "supplier_onboarding_requirements_section",
    "fieldtype": "Section Break",
    "label": "Supplier Onboarding Requirements"
@@ -760,7 +800,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-30 22:30:00.000000",
+ "modified": "2026-12-11 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Muhick Settings",

@@ -147,7 +147,15 @@ and certificates, retention, payments and the controls around them.
   activity's items and subcontractor under its name. The budget and the milestone material requests take
   the items from both tabs. Reports Local Procurement Plan, Import Procurement Plan (with the consignment
   carrying each item) and Subcontractor Plan (with its request for quotation and agreement) read the current
-  approved plan of each project, or the one awaiting approval, and flag what is late or due within two weeks.
+  approved plan of each project, or the one awaiting approval, and flag what is late or due soon.
+- Requests drafted from the approved activity plan, each day, for the Procurement Manager: a draft material
+  request per milestone for the items bought locally, 14 days before their order-by date, and one for the
+  imported items 30 days before; a draft subcontract RFQ for each subcontracted activity 30 days before its
+  engage-by date, with the proposed subcontractor, for the Project Manager to complete and issue. The
+  Procurement Manager is notified of each, and the Project Manager of each RFQ. The days, and a switch, are in
+  Muhick Settings > Procurement and Payments > Requests from the Activity Plan; the reports' "due soon" follows
+  them. Each line is drafted once (its Request Drafted or RFQ Drafted date shows when), less what requests for
+  its milestone already ask for; one an RFQ or agreement covers, or needed on site before today, is left.
 - Cash requisitions with accountability, weekly labour schedules and casual sheets, paid from the weekly payment
   plan. Cash goes on the person's account until they account for it; see Finance and controls.
 - Subcontract RFQ and evaluation, emailed or printed for the subcontractors with no budget or other bidders on it;

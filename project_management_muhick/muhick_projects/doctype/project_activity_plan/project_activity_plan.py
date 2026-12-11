@@ -23,7 +23,8 @@ The procurement plan has three tabs. Local Procurement and Import Procurement ho
 bought: each is needed on site when its activity starts unless a date is given, and is to be ordered its lead time
 before that. The budget and the milestone material requests are taken from them. Subcontractors follows the activities
 the schedule gives a subcontractor, with who is proposed and when to engage them. The Local and Import Procurement
-Plan reports and the Subcontractor Plan read them (procurement_plans.py).
+Plan reports and the Subcontractor Plan read them, and once the plan is approved each line's request, or each
+activity's RFQ, is drafted ahead of its order-by or engage-by date (procurement_plans.py).
 """
 
 import base64
@@ -62,7 +63,10 @@ SUBCONTRACTED = RESPONSIBILITIES[2]
 ITEM_TABLES = {"items": "Local Procurement", "import_items": "Import Procurement"}
 ITEM_SOURCES = {"items": "Local", "import_items": "International"}
 ITEM_FIELDS = ("phase_name", "activity", "item_code", "item_name", "qty", "uom", "required_by", "follows_schedule", "lead_time_days", "order_by", "remarks")
-SUBCONTRACT_FIELDS = ("phase_name", "activity", "task", "scope", "subcontractor", "subcontractor_name", "start_date", "lead_time_days", "engage_by", "remarks")
+SUBCONTRACT_FIELDS = (
+	"phase_name", "activity", "task", "scope", "subcontractor", "subcontractor_name", "start_date", "lead_time_days", "engage_by", "drafted_on",
+	"remarks",
+)
 EXCEL_COLUMNS = (
 	("row_id", "ID"), ("parent_row", "Group Task ID"), ("subject", "Task Name"), ("duration", "Duration"), ("start_date", "Start"),
 	("end_date", "Finish"), ("predecessors", "Predecessors"), ("responsibility", "Responsibility"),
@@ -226,7 +230,7 @@ class ProjectActivityPlan(Document):
 
 	def set_subcontracts(self):
 		"""A row for each activity the schedule gives a subcontractor, keeping what was planned for it: who is proposed,
-		how long they take to bring in, and so when to engage them."""
+		how long they take to bring in, and so when to engage them, and when its RFQ was drafted."""
 		held = {}
 		for row in self.subcontracts:
 			held[(row.phase_name, row.activity)] = row
@@ -248,6 +252,7 @@ class ProjectActivityPlan(Document):
 					"subcontractor_name": before.get("subcontractor_name"),
 					"lead_time_days": before.get("lead_time_days"),
 					"engage_by": add_days(activity.start_date, -cint(before.get("lead_time_days"))) if activity.start_date else None,
+					"drafted_on": before.get("drafted_on"),
 					"remarks": before.get("remarks"),
 				}
 			)

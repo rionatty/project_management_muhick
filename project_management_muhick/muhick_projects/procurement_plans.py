@@ -6,19 +6,29 @@ imported, and the activities given to subcontractors, each with when it is neede
 act, beside what has been requested, ordered and engaged so far. The Local and Import Procurement Plan reports and the
 Subcontractor Plan read it.
 
-A project's plan is its current approved activity plan, or else the one awaiting approval."""
+A project's plan is its current approved activity plan, or else the one awaiting approval. Each day the approved plans'
+requests are drafted ahead of time for the Procurement Manager: a request per milestone for the items bought locally
+and for those imported, and an RFQ for each subcontracted activity (draft_due_requests)."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, date_diff, flt, getdate, nowdate
+from frappe.utils import add_days, cint, date_diff, escape_html, flt, formatdate, getdate, nowdate
 
-# an act due within this many days is due soon: two weeks ahead, as Procurement asked
-SOON = 14
-LOCAL, IMPORT = "Local", "International"
+from project_management_muhick.utils.common import PRM, notify_roles, project_manager_of, setting
+
+LOCAL, IMPORT, SUBCONTRACT = "Local", "International", "Subcontract"
 TABLES = {LOCAL: "items", IMPORT: "import_items"}
+# how many days before its order-by or engage-by date a line's request is drafted, and so when it is due soon: two
+# weeks for what is bought locally and a month for imports and subcontractors, unless Muhick Settings says otherwise
+DRAFT_DAYS = {LOCAL: ("local_request_days", 14), IMPORT: ("import_request_days", 30), SUBCONTRACT: ("subcontract_rfq_days", 30)}
+
+
+def draft_days(kind) -> int:
+	field, default = DRAFT_DAYS[kind]
+	return cint(setting(field, default))
 
 
 def plans(project=None) -> dict:
@@ -121,6 +131,7 @@ def item_rows(filters, source) -> list:
 	ordered = _taken("Purchase Order Item", projects, items) if items else {}
 	shipments = _shipments(projects, items) if items and source == IMPORT else {}
 	today = getdate(nowdate())
+	soon = draft_days(source)
 	out = []
 	for row in rows:
 		key = (row.project, row.item_code)
@@ -131,7 +142,7 @@ def item_rows(filters, source) -> list:
 		row.ordered_qty = min(ordered.get(key, 0), needed)
 		ordered[key] = ordered.get(key, 0) - row.ordered_qty
 		row.days_to_order = date_diff(row.order_by, today) if row.order_by else None
-		row.status = _item_status(row, needed)
+		row.status = _item_status(row, needed, soon)
 		shipment = shipments.get(key)
 		if shipment:
 			row.import_shipment, row.shipment_status = shipment.name, shipment.shipment_status
@@ -141,7 +152,7 @@ def item_rows(filters, source) -> list:
 	return out
 
 
-def _item_status(row, needed) -> str:
+def _item_status(row, needed, soon) -> str:
 	if needed and flt(row.ordered_qty) >= needed - 1e-9:
 		return _("Ordered")
 	if needed and flt(row.requested_qty) >= needed - 1e-9:
@@ -150,7 +161,7 @@ def _item_status(row, needed) -> str:
 		return _("Not Scheduled")
 	if row.days_to_order < 0:
 		return _("Late")
-	return _("Order Soon") if row.days_to_order <= SOON else _("Planned")
+	return _("Order Soon") if row.days_to_order <= soon else _("Planned")
 
 
 def subcontract_rows(filters) -> list:
@@ -171,7 +182,10 @@ def subcontract_rows(filters) -> list:
 	projects = tuple(set(project_of.values()))
 	enquiries = defaultdict(list)
 	for rfq in frappe.get_all(
-		"Subcontract RFQ", filters={"project": ("in", projects), "docstatus": ("<", 2)}, fields=["name", "project", "phase", "workflow_state"], order_by="creation desc"
+		"Subcontract RFQ",
+		filters={"project": ("in", projects), "docstatus": ("<", 2)},
+		fields=["name", "project", "phase", "title", "workflow_state"],
+		order_by="creation desc",
 	):
 		enquiries[(rfq.project, rfq.phase)].append(rfq)
 	agreements = {
@@ -184,7 +198,9 @@ def subcontract_rows(filters) -> list:
 	for row in frappe.get_all("Subcontract Agreement Milestone", filters={"parent": ("in", list(agreements) or [""])}, fields=["parent", "phase"]):
 		agreement = agreements[row.parent]
 		covering[(agreement.project, row.phase)].append(agreement)
+	alone = Counter((row.parent, row.phase_name) for row in rows)
 	today = getdate(nowdate())
+	soon = draft_days(SUBCONTRACT)
 	out = []
 	for row in rows:
 		row.project, row.plan = project_of[row.parent], row.parent
@@ -192,7 +208,7 @@ def subcontract_rows(filters) -> list:
 		row.engage_by = row.engage_by or (add_days(row.start_date, -cint(row.lead_time_days)) if row.start_date else None)
 		row.days_to_engage = date_diff(row.engage_by, today) if row.engage_by else None
 		found = [a for a in covering.get((row.project, task), []) if not row.subcontractor or a.supplier == row.subcontractor]
-		rfq = (enquiries.get((row.project, task)) or [None])[0] if task else None
+		rfq = _rfq_for(row.activity, enquiries.get((row.project, task)) or [], alone[(row.parent, row.phase_name)] == 1) if task else None
 		if found:
 			row.subcontract_agreement = found[0].name
 			row.status = _("Agreement Signed") if found[0].docstatus == 1 else _("Agreement Pending")
@@ -204,12 +220,23 @@ def subcontract_rows(filters) -> list:
 		elif row.days_to_engage < 0:
 			row.status = _("Late")
 		else:
-			row.status = _("Engage Soon") if row.days_to_engage <= SOON else _("Planned")
+			row.status = _("Engage Soon") if row.days_to_engage <= soon else _("Planned")
 		if filters.only_action and row.status not in (_("Late"), _("Engage Soon")):
 			continue
 		out.append(row)
 	out.sort(key=lambda r: (r.project, getdate(r.engage_by) if r.engage_by else date.max))
 	return out
+
+
+def _rfq_for(activity, rfqs, alone):
+	"""The request for quotation for a subcontracted activity, among its milestone's, newest first: the one named after
+	it, else the milestone's newest when the activity is its only subcontracted one."""
+	named = next((rfq for rfq in rfqs if _same(rfq.title, activity)), None)
+	return named or (rfqs[0] if rfqs and alone else None)
+
+
+def _same(one, other) -> bool:
+	return " ".join((one or "").split()).lower() == " ".join((other or "").split()).lower()
 
 
 def item_columns(source) -> list:
@@ -253,3 +280,208 @@ def subcontract_columns() -> list:
 		{"fieldname": "status", "label": _("Status"), "fieldtype": "Data", "width": 130},
 		{"fieldname": "plan", "label": _("Activity Plan"), "fieldtype": "Link", "options": "Project Activity Plan", "width": 140},
 	]
+
+
+# ------------------------------------------------------------------ drafted ahead of time
+def draft_due_requests():
+	"""Daily: what each approved activity plan needs next, drafted for the Procurement Manager ahead of time, as Muhick
+	Settings has it. The items bought locally get a request per milestone some days before their order-by date, two
+	weeks to start with, and the imported ones a month before; a subcontracted activity gets an RFQ a month before its
+	engage-by date. Each line is drafted once, and not when requests for its milestone already ask for it or an RFQ or
+	agreement covers it. What is needed on site before today is left: it is past drafting."""
+	if not cint(setting("draft_plan_requests", 1)):
+		return
+	today = getdate(nowdate())
+	for name in frappe.get_all("Project Activity Plan", filters={"docstatus": 1, "is_current": 1}, pluck="name"):
+		plan = frappe.get_doc("Project Activity Plan", name)
+		if frappe.db.get_value("Project", plan.project, "status") != "Open":
+			continue
+		try:
+			items, subcontracts = _due_items(plan, today), _due_subcontracts(plan, today)
+		except Exception:
+			frappe.log_error(title=f"Muhick: drafting from activity plan {name} failed")
+			continue
+		for (task, source), lines in items.items():
+			_attempt(name, lambda: _draft_request(plan, task, source, lines, today))
+		for row in subcontracts:
+			_attempt(name, lambda: _draft_rfq(plan, row, today))
+
+
+def _attempt(plan_name, draft):
+	"""One draft, kept on its own: one that fails is logged and the others still go."""
+	try:
+		draft()
+		frappe.db.commit()
+	except Exception:
+		frappe.db.rollback()
+		frappe.log_error(title=f"Muhick: drafting from activity plan {plan_name} failed")
+
+
+def _due_items(plan, today) -> dict:
+	"""{(milestone task, source): [(row, quantity to request)]}: the plan's items whose request is due to be drafted, less
+	what requests for their milestone already ask for, which goes to the lines needed first."""
+	from project_management_muhick.muhick_projects.doctype.project_activity_plan.project_activity_plan import plan_items
+
+	tasks = {row.phase_name: row.phase for row in plan.phases}
+	days = {LOCAL: draft_days(LOCAL), IMPORT: draft_days(IMPORT)}
+	asked = _asked_for(plan.project)
+	lines = sorted(plan_items(plan), key=lambda pair: (getdate(pair[0].required_by) if pair[0].required_by else date.max, pair[0].idx))
+	due = defaultdict(list)
+	for row, source in lines:
+		task = tasks.get(row.phase_name)
+		key = (task, row.item_code)
+		needed = _in_stock_units(row)
+		covered = min(asked[key], needed)
+		asked[key] -= covered
+		if row.get("drafted_on") or not task or not row.required_by or not row.order_by or needed - covered <= 1e-9:
+			continue
+		if getdate(row.required_by) >= today and getdate(add_days(row.order_by, -days[source])) <= today:
+			due[(task, source)].append((row, needed - covered))
+	return due
+
+
+def _asked_for(project) -> defaultdict:
+	"""{(milestone task, item): stock quantity} the project's requests ask for, drafts too, unless cancelled."""
+	asked = defaultdict(float)
+	for row in frappe.db.sql(
+		"""
+		select mr.muhick_phase as phase, mri.item_code, sum(mri.stock_qty) as qty
+		from `tabMaterial Request Item` mri inner join `tabMaterial Request` mr on mr.name = mri.parent
+		where mr.docstatus < 2 and mr.muhick_project = %(project)s
+		group by mr.muhick_phase, mri.item_code
+		""",
+		{"project": project},
+		as_dict=True,
+	):
+		asked[(row.phase, row.item_code)] = flt(row.qty)
+	return asked
+
+
+def _draft_request(plan, task, source, lines, today):
+	"""A draft purchase request for a milestone's items bought one way, for the Procurement Manager to check and send on."""
+	from project_management_muhick.muhick_projects import budget_engine
+
+	warehouse = frappe.db.get_value("Project", plan.project, "muhick_site_warehouse")
+	needed_on = [max(getdate(row.required_by), today) for row, _qty in lines]
+	request = frappe.new_doc("Material Request")
+	request.update(
+		{
+			"material_request_type": "Purchase",
+			"company": plan.company,
+			"transaction_date": today,
+			"schedule_date": min(needed_on),
+			"set_warehouse": warehouse,
+			"muhick_request_origin": "Project",
+			"muhick_project": plan.project,
+			"muhick_phase": task,
+		}
+	)
+	for (row, qty), needed in zip(lines, needed_on):
+		item = frappe.get_cached_value("Item", row.item_code, ["item_name", "stock_uom", "muhick_cost_code"], as_dict=True)
+		request.append(
+			"items",
+			{
+				"item_code": row.item_code,
+				"item_name": item.item_name,
+				"description": item.item_name,
+				"qty": qty,
+				"uom": item.stock_uom,
+				"stock_uom": item.stock_uom,
+				"conversion_factor": 1,
+				"stock_qty": qty,
+				"schedule_date": needed,
+				"warehouse": warehouse,
+				"project": plan.project,
+				"muhick_cost_code": budget_engine.get_budget_cost_code(plan.project, row.item_code, task) or item.muhick_cost_code,
+			},
+		)
+	# what is still missing, such as the site store, is filled in by whoever sends it on
+	request.flags.ignore_mandatory = True
+	request.insert(ignore_permissions=True)
+	for row, _qty in lines:
+		frappe.db.set_value("Project Activity Plan Item", row.name, "drafted_on", today, update_modified=False)
+	order_by = min(getdate(row.order_by) for row, _qty in lines)
+	notify_roles(
+		PRM,
+		(
+			_("Draft request {0}: {1} item(s) bought locally for milestone {2} of project {3}, to be ordered by {4}. Check it and send it for approval.")
+			if source == LOCAL
+			else _("Draft request {0}: {1} imported item(s) for milestone {2} of project {3}, to be ordered by {4}. Check it and send it for approval.")
+		).format(request.name, len(lines), lines[0][0].phase_name, plan.project, formatdate(order_by)),
+		doc=request,
+	)
+
+
+def _due_subcontracts(plan, today) -> list:
+	"""The plan's subcontracted activities whose RFQ is due to be drafted, that no RFQ or agreement covers yet."""
+	tasks = {row.phase_name: row.phase for row in plan.phases}
+	days = draft_days(SUBCONTRACT)
+	rfqs = defaultdict(list)
+	for rfq in frappe.get_all(
+		"Subcontract RFQ", filters={"project": plan.project, "docstatus": ("<", 2)}, fields=["name", "phase", "title"], order_by="creation desc"
+	):
+		rfqs[rfq.phase].append(rfq)
+	agreed = defaultdict(set)
+	for row in frappe.db.sql(
+		"""
+		select m.phase, a.supplier from `tabSubcontract Agreement Milestone` m
+		inner join `tabSubcontract Agreement` a on a.name = m.parent
+		where a.project = %(project)s and a.docstatus < 2
+		""",
+		{"project": plan.project},
+		as_dict=True,
+	):
+		agreed[row.phase].add(row.supplier)
+	alone = Counter(row.phase_name for row in plan.subcontracts)
+	due = []
+	for row in plan.subcontracts:
+		task = tasks.get(row.phase_name)
+		if row.get("drafted_on") or not task or not row.start_date or not row.engage_by:
+			continue
+		if getdate(row.start_date) < today or getdate(add_days(row.engage_by, -days)) > today:
+			continue
+		if _rfq_for(row.activity, rfqs[task], alone[row.phase_name] == 1):
+			continue
+		if agreed[task] and (not row.subcontractor or row.subcontractor in agreed[task]):
+			continue
+		due.append(row)
+	return due
+
+
+def _draft_rfq(plan, row, today):
+	"""A draft RFQ for a subcontracted activity, with the proposed subcontractor to ask, for the Project Manager to
+	complete and issue."""
+	from project_management_muhick.muhick_projects import budget_engine
+
+	task = next(phase.phase for phase in plan.phases if phase.phase_name == row.phase_name)
+	end = next((a.end_date for a in plan.activities if a.phase_name == row.phase_name and a.subject == row.activity), None)
+	service = setting("subcontract_service_item")
+	scope = escape_html(row.scope or row.activity).replace("\n", "<br>")
+	rfq = frappe.new_doc("Subcontract RFQ")
+	rfq.update(
+		{
+			"project": plan.project,
+			"company": plan.company,
+			"phase": task,
+			"title": row.activity,
+			"rfq_date": today,
+			"scope_of_work": f"<p>{scope}</p>",
+			"work_start": row.start_date,
+			"work_end": end,
+			"cost_code": budget_engine.get_budget_cost_code(plan.project, service, task) if service else None,
+		}
+	)
+	if row.subcontractor:
+		rfq.append("quotations", {"supplier": row.subcontractor})
+	# the subcontractors to ask and the cost code, where still missing, are added by the Project Manager
+	rfq.flags.ignore_mandatory = True
+	rfq.insert(ignore_permissions=True)
+	frappe.db.set_value("Project Activity Plan Subcontract", row.name, "drafted_on", today, update_modified=False)
+	notify_roles(
+		PRM,
+		_("Draft subcontract RFQ {0}: {1}, milestone {2} of project {3}. The subcontractor is to be engaged by {4}. The Project Manager completes and issues it.").format(
+			rfq.name, row.activity, row.phase_name, plan.project, formatdate(row.engage_by)
+		),
+		doc=rfq,
+		extra_users=[project_manager_of(plan.project)],
+	)
