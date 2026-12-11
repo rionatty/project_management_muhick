@@ -195,6 +195,9 @@ and certificates, retention, payments and the controls around them.
   then each quotation's totals and terms. It takes the place of ERPNext's report of that name (install.py points the
   report at this app's module), so its links stay. Create > Supplier Evaluation starts the evaluation from it. Item
   and Item Name stay in view as the suppliers' columns scroll.
+- A supplier quotation made from a request for quotation (Create > Supplier Quotation on the request, or Get Items From >
+  Request for Quotation on the quotation) starts with its lines unpriced, without the price list's rate, a discount or a
+  pricing rule, so the supplier's own prices are typed in. Lines already on the quotation keep theirs.
 - Supplier Evaluation, one per request for quotation (Create on the request, or on the comparison): the quotations side by
   side, a supplier picked for each line with the lowest valid price picked to start with, or none. A price whose quotation has
   expired cannot be picked. Each supplier chosen needs its reason, picked from a list the Procurement Manager keeps

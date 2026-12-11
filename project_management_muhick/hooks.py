@@ -83,6 +83,8 @@ override_whitelisted_methods = {
 	"erpnext.crm.doctype.opportunity.opportunity.make_quotation": "project_management_muhick.overrides.crm.make_quotation",
 	"erpnext.crm.doctype.opportunity.opportunity.make_request_for_quotation": "project_management_muhick.overrides.crm.make_request_for_quotation",
 	"erpnext.crm.doctype.opportunity.opportunity.make_supplier_quotation": "project_management_muhick.overrides.crm.make_supplier_quotation",
+	# a supplier's quotation from a request for quotation starts without prices
+	"erpnext.buying.doctype.request_for_quotation.request_for_quotation.make_supplier_quotation_from_rfq": "project_management_muhick.overrides.buying.make_supplier_quotation_from_rfq",
 }
 
 # Document events

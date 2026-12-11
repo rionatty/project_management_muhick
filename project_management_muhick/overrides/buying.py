@@ -12,6 +12,7 @@ quantity, stops the requisition and the order. An item the budget does not hold,
 to weigh, and stops them only if the settings say so.
 """
 
+import json
 from collections import defaultdict
 
 import frappe
@@ -172,6 +173,28 @@ def before_submit_supplier_quotation(doc, method=None):
 	"""A quotation is recorded with the supplier's own copy, scanned or as received, so its prices can be checked against it."""
 	if not frappe.db.exists("File", {"attached_to_doctype": doc.doctype, "attached_to_name": doc.name}):
 		frappe.throw(_("Attach the supplier's quotation, scanned or as received, before submitting {0}.").format(doc.name))
+
+
+# a line's price as the supplier quotes it, which a quotation made from a request for quotation starts without
+QUOTED_PRICES = ("price_list_rate", "base_price_list_rate", "discount_percentage", "discount_amount", "margin_rate_or_amount", "rate_with_margin", "rate", "base_rate")
+
+
+@frappe.whitelist()
+def make_supplier_quotation_from_rfq(source_name: str, target_doc=None, for_supplier: str | None = None):
+	"""A supplier's quotation made from a request for quotation, its lines without prices: the price list's or the last
+	purchase's would pass for the supplier's own, which are typed in from what it quotes. Lines already on the quotation
+	keep theirs."""
+	from erpnext.buying.doctype.request_for_quotation.request_for_quotation import make_supplier_quotation_from_rfq as make
+
+	if isinstance(target_doc, str):
+		target_doc = frappe.get_doc(json.loads(target_doc))
+	before = len(target_doc.get("items") or []) if target_doc else 0
+	doc = make(source_name, target_doc, for_supplier)
+	for row in (doc.get("items") or [])[before:]:
+		row.update(dict.fromkeys(QUOTED_PRICES, 0))
+		row.update({"margin_type": "", "pricing_rules": ""})
+	doc.run_method("calculate_taxes_and_totals")
+	return doc
 
 
 def _show_budget_on_rows(doc):
