@@ -9,19 +9,30 @@ and certificates, retention, payments and the controls around them.
 **Projects**
 
 - Sales-to-project handover with a mandatory handover pack the Project Manager accepts or returns.
-- The bid's BOQ is the opportunity's item table, each line an item with its stage (milestone), and
-  the bid price is its total. While the bid is prepared it follows the estimate on saving: a line per
+- The bid's BOQ is the opportunity's item table, each line with its stage (milestone): an item, or the
+  client's own wording with its unit, which needs no item in the item list. The bid price is its total. While the bid is prepared it follows the estimate on saving: a line per
   stage, item, unit and currency of every tab (freight, labour and overheads too), the quantities of its
   estimate lines added up and an imported good's insurance, duty and levy in its cost. A new line starts
   at its cost until Set Bid Price prices the BOQ; a priced line keeps its price, a line typed on the BOQ
-  stays, and one the estimate no longer has goes. Lines with no item yet, and lines priced as a share of
-  the contract value, stay out. Each line keeps the currency it is quoted in: its rate and amount in it,
+  stays, and one the estimate no longer has goes. Estimate lines with no item yet, and lines priced as a
+  share of the contract value, stay out. Each line keeps the currency it is quoted in: its rate and amount in it,
   and in the bid's at the exchange rate, the bid's one rate for that currency (changed on the BOQ or the
-  estimate, it changes on both). Under the BOQ: its totals by system in each currency and in the bid's,
-  the exchange rates, the import taxes in its prices, and the bid price without VAT, the VAT and the bid
+  estimate, it changes on both). Each line shows its cost price, bid price and gross profit in the bid's
+  currency: the cost price is the line's own cost in the estimate (as Set Bid Price shares the price
+  out), or the one typed or uploaded on a line the estimate does not cost. Under the BOQ: its totals by
+  system in each currency and in the bid's with their cost and gross profit, the exchange rates, the
+  import taxes in its prices, and the bid price without VAT, the gross margin, the VAT and the bid
   price with it. The stage goes with the lines to the quotation and the sales order;
   the project's BOQ is created from the sales order's lines, and the activity plan can take its
   milestones, and the items each one needs, from the BOQ's stages.
+- The BOQ to and from Excel: Download under the BOQ table gives its saved lines with their cost price,
+  bid price and gross profit, the amounts as formulas. Upload (.xlsx, .xls or .csv) takes that workbook
+  back, or the client's own bill of quantities (Item, Description, Unit, Qty, Rate, Amount, with its
+  headings and notes); hidden sheets are not read. Each line goes on the BOQ line it is (by its No. and
+  item, else its item, stage and unit, else its wording) or is added; a line from the estimate takes
+  only its bid price. A line naming no item keeps its wording; its unit is matched to the unit list
+  (LM as Meter, a lump sum ITEM as Unit). The quotation takes such lines in their own unit, requests
+  for quotation and supplier quotations leave them out, and a sales order needs an item on each line.
 - Bill of Quantities as a list of items from the Item master (stock or non-stock), each with its
   milestone and the quantities requested, purchased and consumed so far in the item's stock unit,
   kept current as requests, orders and issues are submitted. Variation order lines are items too.
@@ -65,7 +76,7 @@ and certificates, retention, payments and the controls around them.
   sets the BOQ's rates without VAT so the BOQ comes to that price, each line by its own cost in the
   estimate, the costs on no BOQ line and the margin spread in proportion; a line with no cost keeps
   its rate. With no BOQ it sets the Bid Price. Rates can still be changed by hand.
-- The quotation goes out from the opportunity (Create > Quotation), once the BOQ has its rates: the
+- The quotation goes out from the opportunity (Create > Quotation), once the BOQ has its bid prices: the
   client's copy prints as Muhick Quotation, its lines under their stages with VAT, the terms and the
   signatures, and Email to Client sends it with the print attached. The lead form no longer offers its
   own quotation, so every quote carries its bid's costs and margin.

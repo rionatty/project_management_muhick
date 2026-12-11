@@ -95,6 +95,7 @@ def validate_opportunity(doc, method=None):
 		estimate.sync_boq(doc)
 	if doc.get("items"):
 		estimate.set_boq_amounts(doc)
+		estimate.set_boq_costs(doc)
 		doc.opportunity_amount = flt(doc.total)
 		doc.base_opportunity_amount = flt(doc.base_total)
 	price, cost = flt(doc.opportunity_amount), flt(doc.get("muhick_estimated_cost"))
@@ -614,6 +615,41 @@ def request_security_cancellation(doc):
 			),
 			doc=frappe._dict(doctype="Bank Instrument", name=security),
 		)
+
+
+# ERPNext's documents from a bid. Its BOQ lines with no item are the client's own wording: the quotation takes them as
+# they are, each in its own unit, and what goes to suppliers leaves them out, as suppliers quote items
+@frappe.whitelist()
+def make_quotation(source_name: str, target_doc=None):
+	from erpnext.crm.doctype.opportunity.opportunity import make_quotation as make
+
+	doc = make(source_name, target_doc)
+	for row in doc.get("items") or []:
+		if not row.item_code:
+			row.conversion_factor = flt(row.conversion_factor) or 1
+			row.stock_uom = row.stock_uom or row.uom
+	return doc
+
+
+@frappe.whitelist()
+def make_request_for_quotation(source_name: str, target_doc=None):
+	from erpnext.crm.doctype.opportunity.opportunity import make_request_for_quotation as make
+
+	return only_items(make(source_name, target_doc))
+
+
+@frappe.whitelist()
+def make_supplier_quotation(source_name: str, target_doc=None):
+	from erpnext.crm.doctype.opportunity.opportunity import make_supplier_quotation as make
+
+	return only_items(make(source_name, target_doc))
+
+
+def only_items(doc):
+	doc.set("items", [row for row in doc.get("items") or [] if row.item_code])
+	for idx, row in enumerate(doc.items, start=1):
+		row.idx = idx
+	return doc
 
 
 @frappe.whitelist()

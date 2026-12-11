@@ -78,6 +78,13 @@ override_doctype_dashboards = {
 	"Request for Quotation": "project_management_muhick.overrides.dashboards.get_request_for_quotation_dashboard",
 }
 
+# a bid's BOQ lines with no item: the quotation takes them in their own unit, supplier documents leave them out
+override_whitelisted_methods = {
+	"erpnext.crm.doctype.opportunity.opportunity.make_quotation": "project_management_muhick.overrides.crm.make_quotation",
+	"erpnext.crm.doctype.opportunity.opportunity.make_request_for_quotation": "project_management_muhick.overrides.crm.make_request_for_quotation",
+	"erpnext.crm.doctype.opportunity.opportunity.make_supplier_quotation": "project_management_muhick.overrides.crm.make_supplier_quotation",
+}
+
 # Document events
 # ---------------
 

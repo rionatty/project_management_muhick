@@ -38,6 +38,7 @@ frappe.ui.form.on("Opportunity", {
 	refresh(frm) {
 		toggle_bid_price(frm);
 		setup_estimate(frm);
+		setup_boq_excel(frm);
 		// the milestones start from the list and are the opportunity's own: Reset to the List goes back to it
 		const milestones = frm.fields_dict.muhick_milestones.grid;
 		milestones.clear_custom_buttons();
@@ -94,15 +95,20 @@ frappe.ui.form.on("Opportunity", {
 		muhick.sheets.render(frm);
 		render_boq(frm);
 	},
-	// a quotation goes out with the BOQ's prices, so they must be there; a throw here stops ERPNext's create_quotation
+	// a quotation goes out with the BOQ's prices, so they must be there, and a line with no item needs its unit there; a
+	// throw here stops ERPNext's create_quotation
 	create_quotation(frm) {
 		const lines = frm.doc.items || [];
 		const unpriced = lines.filter((r) => !flt(r.rate)).map((r) => r.idx);
+		const no_unit = lines.filter((r) => !r.item_code && !r.uom).map((r) => r.idx);
 		if (!lines.length) {
 			frappe.throw(__("A quotation is made from the BOQ. Add its lines on the BOQ tab first."));
 		}
 		if (unpriced.length) {
-			frappe.throw(__("BOQ row {0} has no rate. Give it one, or use Cost Estimate > Set Bid Price.", [unpriced.join(", ")]));
+			frappe.throw(__("BOQ row {0} has no bid price. Give it one, or use Cost Estimate > Set Bid Price.", [unpriced.join(", ")]));
+		}
+		if (no_unit.length) {
+			frappe.throw(__("BOQ row {0} has no item and no UOM. Give it its UOM.", [no_unit.join(", ")]));
 		}
 	},
 	// a share of the contract value follows the bid price
@@ -130,6 +136,7 @@ frappe.ui.form.on("Opportunity Item", {
 	qty: (frm, cdt, cdn) => boq_line(frm, cdt, cdn),
 	rate: (frm, cdt, cdn) => boq_line(frm, cdt, cdn, "rate"),
 	muhick_currency_rate: (frm, cdt, cdn) => boq_line(frm, cdt, cdn),
+	muhick_cost_rate: (frm, cdt, cdn) => boq_line(frm, cdt, cdn),
 	muhick_exchange_rate(frm, cdt, cdn) {
 		boq_line(frm, cdt, cdn);
 		share_boq_rate(frm, cdt, cdn);
@@ -154,11 +161,12 @@ frappe.ui.form.on("Opportunity Item", {
 
 // ---------------------------------------------------------------- the BOQ
 // While the bid is prepared its BOQ follows the estimate on saving (estimate.sync_boq): a line per item of every tab,
-// its quantity from there. Each line has its own currency: its rate and amount in it, and in the bid's at the
-// exchange rate, which is the bid's one rate for that currency.
+// its quantity and cost price from there. A line typed or uploaded needs no item: the client's wording with its unit,
+// and the cost price given. Each line has its own currency: its bid price and amount in it, and in the bid's at the
+// exchange rate, which is the bid's one rate for that currency. Its gross profit is its bid amount less its cost.
 const BOQ_COLUMNS = [
-	"item_code", "muhick_stage", "qty", "uom", "muhick_currency", "muhick_currency_rate", "muhick_currency_amount", "muhick_exchange_rate",
-	"rate", "amount",
+	"item_code", "item_name", "muhick_stage", "qty", "uom", "muhick_cost_rate", "rate", "amount", "muhick_gross_profit",
+	"muhick_currency", "muhick_currency_rate", "muhick_currency_amount", "muhick_exchange_rate",
 ];
 
 function setup_boq(frm) {
@@ -171,7 +179,8 @@ function setup_boq(frm) {
 const boq_exchange_rate = (frm, row) =>
 	row.muhick_currency && row.muhick_currency !== company_currency(frm) ? flt(row.muhick_exchange_rate) || 1 : 1;
 
-// the rate kept in the line's currency follows into the bid's; a rate typed in the bid's currency sets it
+// the rate kept in the line's currency follows into the bid's; a rate typed in the bid's currency sets it. The gross
+// profit follows the bid price, quantity and cost price
 function boq_line(frm, cdt, cdn, typed) {
 	const row = locals[cdt][cdn];
 	if (row.__converting) {
@@ -181,6 +190,7 @@ function boq_line(frm, cdt, cdn, typed) {
 	const conversion = flt(frm.doc.conversion_rate) || 1;
 	const values = typed === "rate" ? { muhick_currency_rate: (flt(row.rate) * conversion) / rate } : { rate: (flt(row.muhick_currency_rate) * rate) / conversion };
 	values.muhick_currency_amount = flt(values.muhick_currency_rate ?? row.muhick_currency_rate) * flt(row.qty);
+	values.muhick_gross_profit = flt(row.qty) * (flt(values.rate ?? row.rate) - flt(row.muhick_cost_rate));
 	row.__converting = true;
 	frappe.model.set_value(cdt, cdn, values).then(() => {
 		row.__converting = false;
@@ -220,8 +230,9 @@ function render_boq(frm) {
 	muhick.cost_lines.settings(frm).then((settings) => field.$wrapper.html(boq_totals(frm, settings)));
 }
 
-// under the BOQ, what it comes to: system by system in each currency its lines are in and in the bid's, the exchange
-// rates, the import taxes in its prices, then the bid price without VAT, the VAT and the bid price with it
+// under the BOQ, what it comes to: system by system in each currency its lines are in and in the bid's, with its cost and
+// gross profit, the exchange rates, the import taxes in its prices, then the bid price without VAT, the gross margin,
+// the VAT and the bid price with it
 function boq_totals(frm, settings) {
 	const rows = frm.doc.items || [];
 	if (!rows.length) {
@@ -234,10 +245,13 @@ function boq_totals(frm, settings) {
 	const own = (r) => (r.muhick_currency ? flt(r.muhick_currency_amount) : flt(r.base_amount));
 	const currencies = [...new Set(rows.map(currency_of_line))].sort((a, b) => (a === company) - (b === company));
 	const stages = [...new Set(rows.map((r) => r.muhick_stage || ""))].sort((a, b) => !a - !b);
+	const cost_of = (list) => list.reduce((sum, r) => sum + flt(r.muhick_cost_rate) * flt(r.qty), 0);
 	const line = (label, list, bold) =>
 		`<tr${bold ? ' class="bold"' : ""}><td>${label}</td>` +
 		currencies.map((c) => cell(money(list.filter((r) => currency_of_line(r) === c).reduce((sum, r) => sum + own(r), 0), c))).join("") +
 		cell(money(total_of(list, "amount"), bid), true) +
+		cell(money(cost_of(list), bid), true) +
+		cell(money(total_of(list, "amount") - cost_of(list), bid), true) +
 		`</tr>`;
 	const body =
 		stages.map((stage) => line(esc(stage) || __("No stage"), rows.filter((r) => (r.muhick_stage || "") === stage))).join("") +
@@ -246,6 +260,8 @@ function boq_totals(frm, settings) {
 		[__("System / Stage")],
 		...currencies.map((c) => [__("Amount ({0})", [esc(c)]), true]),
 		[__("Bid Price ({0})", [esc(bid)]), true],
+		[__("Cost ({0})", [esc(bid)]), true],
+		[__("Gross Profit ({0})", [esc(bid)]), true],
 	]);
 	const rates = [...new Map(rows.filter((r) => currency_of_line(r) !== company).map((r) => [r.muhick_currency, flt(r.muhick_exchange_rate)])).entries()];
 	const vat = flt(settings.vat_percent);
@@ -256,6 +272,7 @@ function boq_totals(frm, settings) {
 		...(rates.length ? [[__("Exchange Rates"), rates.map(([c, rate]) => `${esc(c)} 1 = ${format_currency(rate, company)}`).join("; ")]] : []),
 		...(import_taxes ? [[__("Insurance, Import Duty and Levy in the Prices ({0})", [esc(company)]), money(import_taxes, company)]] : []),
 		[__("Bid Price, without VAT"), money(price, bid)],
+		...(price ? [[__("Gross Margin"), `${flt(((total_of(rows, "amount") - cost_of(rows)) / price) * 100, 1)}%`]] : []),
 		[__("VAT ({0}%)", [vat]), money((price * vat) / 100, bid)],
 		[`<b>${__("Bid Price, VAT included")}</b>`, `<b>${money(price * (1 + vat / 100), bid)}</b>`],
 		...(no_item ? [[__("Estimate Lines with No Item, Not on the BOQ"), no_item]] : []),
@@ -267,6 +284,125 @@ function boq_totals(frm, settings) {
 		facts.map(([label, value]) => `<tr><td>${label}</td>${cell(value)}</tr>`).join("") +
 		`</tbody></table>`
 	);
+}
+
+// the BOQ to and from Excel, under its table where a table's own Download and Upload are: a workbook of the saved lines
+// with their cost price, bid price and gross profit, and an upload of it worked on, or of the client's own bill of
+// quantities, whose lines need not be items
+function setup_boq_excel(frm) {
+	const grid = frm.fields_dict.items && frm.fields_dict.items.grid;
+	if (!grid || !grid.wrapper) {
+		return;
+	}
+	// a bid that cannot be changed hides the table's footer; its Download is still wanted
+	if ((frm.doc.items || []).length) {
+		grid.wrapper.find(".grid-footer").removeClass("hidden");
+	}
+	grid.wrapper.find(".grid-download").removeClass("hidden").off("click").on("click", () => download_boq(frm));
+	grid.wrapper.find(".grid-upload").toggleClass("hidden", !frm.perm[0].write).off("click").on("click", () => upload_boq(frm));
+}
+
+// a new bid with no lines yet gets the headings to fill in
+function download_boq(frm) {
+	if (frm.is_dirty() && !(frm.is_new() && !(frm.doc.items || []).length)) {
+		frappe.msgprint(__("Save first, so the Excel file has the latest lines."));
+		return;
+	}
+	const args = new URLSearchParams({ opportunity: frm.is_new() ? "" : frm.doc.name });
+	window.open(`/api/method/project_management_muhick.muhick_projects.estimate.download_boq?${args}`);
+}
+
+function upload_boq(frm) {
+	new frappe.ui.FileUploader({
+		as_dataurl: true,
+		allow_multiple: false,
+		restrictions: { allowed_file_types: [".xlsx", ".xls", ".csv"] },
+		on_success: (file) =>
+			frappe
+				.xcall("project_management_muhick.muhick_projects.estimate.read_boq", {
+					opportunity: frm.is_new() ? null : frm.doc.name,
+					filename: file.name,
+					content: file.dataurl,
+				})
+				.then((result) => take_boq(frm, result)),
+	});
+}
+
+// each line of the file on the BOQ line it is (by its No. and item, else its item, stage and unit, else its wording),
+// else on a new line. A line from the estimate takes only its bid price: the estimate gives its quantity and cost
+function take_boq(frm, result) {
+	const lines = (texts) => texts.map((t) => frappe.utils.escape_html(t)).join("<br>");
+	if (result.errors.length) {
+		frappe.msgprint({
+			title: __("Nothing was uploaded"),
+			indicator: "red",
+			message: __("Correct these in the Excel file and upload it again:") + "<br><br>" + lines(result.errors),
+		});
+		return;
+	}
+	const wording = (text) =>
+		String(text || "")
+			.replace(/<[^>]*>|&[#a-z0-9]+;/gi, " ")
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "");
+	const same = (row, line) =>
+		(row.item_code || "") === (line.item_code || "") &&
+		(!!row.item_code || wording(row.description || row.item_name) === wording(line.description));
+	const rows = frm.doc.items || [];
+	const taken = new Set();
+	const find = (test) => rows.find((r) => !taken.has(r) && test(r));
+	const conversion = flt(frm.doc.conversion_rate) || 1;
+	const notes = [...result.notes];
+	let updated = 0;
+	let added = 0;
+	result.lines.forEach((line) => {
+		let row =
+			(line.no && find((r) => r.idx === line.no && same(r, line))) ||
+			(line.item_code &&
+				find((r) => r.item_code === line.item_code && (r.muhick_stage || "") === (line.stage || "") && (r.uom || "") === (line.uom || ""))) ||
+			(!line.item_code && find((r) => !r.item_code && wording(r.description || r.item_name) === wording(line.description)));
+		if (row) {
+			updated += 1;
+		} else {
+			row = frm.add_child("items", { muhick_currency: company_currency(frm), muhick_exchange_rate: 1 });
+			added += 1;
+		}
+		taken.add(row);
+		if (!row.muhick_from_estimate) {
+			Object.assign(row, {
+				item_code: line.item_code,
+				item_name: line.item_name,
+				description: line.description,
+				muhick_stage: line.stage,
+				uom: line.uom,
+				qty: line.qty,
+			});
+			if (line.cost_rate !== null) {
+				row.muhick_cost_rate = line.cost_rate;
+			}
+		} else if (flt(line.qty) !== flt(row.qty)) {
+			notes.push(__("BOQ row {0}: its quantity comes from the estimate, so {1} was not taken.", [row.idx, line.qty]));
+		}
+		if (line.rate !== null) {
+			row.rate = line.rate;
+			row.muhick_currency_rate = (flt(line.rate) * conversion) / boq_exchange_rate(frm, row);
+		}
+		row.amount = flt(row.rate) * flt(row.qty);
+		row.base_rate = flt(row.rate) * conversion;
+		row.base_amount = row.amount * conversion;
+		row.muhick_currency_amount = flt(row.muhick_currency_rate) * flt(row.qty);
+		row.muhick_gross_profit = row.amount - flt(row.muhick_cost_rate) * flt(row.qty);
+	});
+	frm.refresh_field("items");
+	frm.dirty();
+	frm.trigger("calculate_total");
+	toggle_bid_price(frm);
+	render_boq(frm);
+	frappe.msgprint({
+		title: __("Uploaded"),
+		indicator: "green",
+		message: lines([__("{0} BOQ line(s) updated and {1} added from the Excel file. Save to keep them.", [updated, added]), ...notes]),
+	});
 }
 
 frappe.ui.form.on("Opportunity Milestone Line", {

@@ -326,16 +326,27 @@ CUSTOM_FIELDS = {
 			dict(fieldname="muhick_allocation_refund", label="Resource Allocation Refund", fieldtype="Data", hidden=1, no_copy=1),
 		],
 	),
-	# a BOQ line keeps the currency it is quoted in: its rate and amount in it, converted to the bid's at the exchange
-	# rate the estimate has for that currency; one from the estimate takes its item, unit and quantity from there
+	# a BOQ line keeps the currency it is quoted in: its bid price and amount in it, converted to the bid's at the exchange
+	# rate the estimate has for that currency; one from the estimate takes its item, unit, quantity and cost price from
+	# there. Its gross profit is its bid amount less its cost, in the bid's currency
 	"Opportunity Item": [
 		dict(STAGE, in_list_view=1, columns=2, read_only_depends_on="eval:doc.muhick_from_estimate"),
+		*_chain(
+			"amount",
+			[
+				dict(
+					fieldname="muhick_cost_rate", label="Cost Price", fieldtype="Currency", options="currency", columns=2,
+					read_only_depends_on="eval:doc.muhick_from_estimate",
+				),
+				_ro("muhick_gross_profit", "Gross Profit", "Currency", options="currency", columns=2),
+			],
+		),
 		*_chain(
 			"base_amount",
 			[
 				dict(fieldname="muhick_currency", label="Currency", fieldtype="Link", options="Currency", read_only_depends_on="eval:doc.muhick_from_estimate"),
-				dict(fieldname="muhick_currency_rate", label="Rate (Line Currency)", fieldtype="Currency", options="muhick_currency"),
-				_ro("muhick_currency_amount", "Amount (Line Currency)", "Currency", options="muhick_currency"),
+				dict(fieldname="muhick_currency_rate", label="Bid Price (Line Currency)", fieldtype="Currency", options="muhick_currency"),
+				_ro("muhick_currency_amount", "Bid Amount (Line Currency)", "Currency", options="muhick_currency"),
 				dict(fieldname="muhick_exchange_rate", label="Exchange Rate", fieldtype="Float", default="1", precision="9"),
 				dict(fieldname="muhick_from_estimate", label="From the Estimate", fieldtype="Check", hidden=1, read_only=1, no_copy=1),
 			],
@@ -700,12 +711,15 @@ PROPERTY_SETTERS = (
 	("Opportunity", "expected_closing", "label", "Expected Award Date", "Data"),
 	("Opportunity", "expected_closing", "description", "", "Text"),
 	("Opportunity", "section_break_14", "label", "Bid Value", "Data"),
-	# the items are the bid's BOQ: items from the Item master, each with its stage
+	# the items are the bid's BOQ, each line with its stage: an item of the Item master, or the client's own wording with
+	# its unit (uploaded or typed), which needs no item
 	("Opportunity", "items_section", "label", "BOQ", "Data"),
 	("Opportunity", "items", "label", "BOQ Items", "Data"),
 	("Opportunity", "items", "description", "", "Text"),
 	("Opportunity", "opportunity_amount", "description", "", "Text"),
-	("Opportunity Item", "item_code", "reqd", "1", "Check"),
+	("Opportunity Item", "item_code", "reqd", "0", "Check"),
+	("Opportunity Item", "rate", "label", "Bid Price", "Data"),
+	("Opportunity Item", "amount", "label", "Bid Amount", "Data"),
 	("Opportunity Item", "item_code", "read_only_depends_on", "eval:doc.muhick_from_estimate", "Code"),
 	("Opportunity Item", "uom", "read_only_depends_on", "eval:doc.muhick_from_estimate", "Code"),
 	("Opportunity Item", "qty", "read_only_depends_on", "eval:doc.muhick_from_estimate", "Code"),

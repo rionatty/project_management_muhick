@@ -18,6 +18,7 @@ activity plan has created it."""
 
 import base64
 import difflib
+import html
 import io
 import re
 from collections import Counter, defaultdict
@@ -463,13 +464,12 @@ def set_bid_price(opportunity: str, margin_percent: float, apply: int = 0) -> di
 	cost = sum(flt(line.amount) for line in fixed) + sum(flt(good.cost) for good in goods)
 	shares = sum(flt(line.contract_percent) for line in lines)
 	price = calc.price_for_margin(cost, margin_percent, shares) if cost else None
-	own = [(r.item_code, r.stage, flt(r.amount)) for r in fixed if r.item_code]
-	own += [(g.item_code, g.stage, flt(g.cost)) for g in goods if g.item_code]
+	own = estimate_costs(doc)
 	amounts = calc.price_boq([(i.item_code, i.get("muhick_stage"), flt(i.qty), flt(i.base_amount)) for i in boq], own, price) if price else [None] * len(boq)
 	result = {
 		"cost": cost + (price or 0) * shares / 100, "price": price,
 		"priced": sum(1 for amount in amounts if amount is not None),
-		"unpriced": [i.item_code for i, amount in zip(boq, amounts) if amount is None],
+		"unpriced": [i.item_code or i.item_name or _("row {0}").format(i.idx) for i, amount in zip(boq, amounts) if amount is None],
 	}
 	if not cint(apply):
 		return result
@@ -630,6 +630,36 @@ def set_boq_amounts(doc):
 		total += row.amount
 		base_total += row.base_amount
 	doc.total, doc.base_total = total, base_total
+
+
+def estimate_costs(doc) -> list:
+	"""[(item, stage, cost)] of the bid's estimate in the company's currency without VAT, as its BOQ lines share them
+	(calc.boq_line_costs): its lines with an item, not those priced as a share of the contract value, and each imported
+	good's insurance, duty and levy."""
+	costs = [(line.item_code, line.stage, flt(line.amount)) for line in estimate_lines(doc) if line.item_code and not flt(line.contract_percent)]
+	return costs + [(good.item_code, good.stage, flt(good.cost)) for good in doc.get(TAX_TABLE) or [] if good.item_code]
+
+
+def set_boq_costs(doc):
+	"""Each BOQ line's cost price and gross profit, in the bid's currency. A line the estimate costs is at its own cost
+	there, as Set Bid Price shares the price out; one from the estimate that it does not cost is at none; any other keeps
+	the cost price typed or uploaded on it. A line with no item is the client's wording: it needs a description, and
+	takes its name from it, as a quotation needs one."""
+	boq = doc.get("items") or []
+	conversion = flt(doc.conversion_rate) or 1
+	own = calc.boq_line_costs([(i.item_code, i.get("muhick_stage"), flt(i.qty), flt(i.base_amount)) for i in boq], estimate_costs(doc))
+	for row, cost in zip(boq, own):
+		if not row.item_code:
+			wording = _plain(row.get("description"))
+			if not (row.get("item_name") or wording):
+				frappe.throw(_("BOQ row {0}: pick an item or give its description.").format(row.idx))
+			row.item_name = row.get("item_name") or wording[:140]
+			row.description = row.get("description") or row.item_name
+		if cost and flt(row.qty):
+			row.muhick_cost_rate = cost / flt(row.qty) / conversion
+		elif row.get("muhick_from_estimate"):
+			row.muhick_cost_rate = 0
+		row.muhick_gross_profit = flt(row.amount) - flt(row.get("muhick_cost_rate")) * flt(row.qty)
 
 
 # ------------------------------------------------------------------ from the estimate to the budget
@@ -1670,22 +1700,24 @@ def _title(text) -> str:
 	return re.sub(r"[A-Za-z]+", lambda m: m.group(0).capitalize() if m.group(0).isupper() else m.group(0), text)
 
 
-def _read_sheets(filename, data) -> list:
-	"""[(sheet name, rows)] of an .xlsx, .xls or .csv file."""
+def _read_sheets(filename, data, states=False) -> list:
+	"""[(sheet name, rows)] of an .xlsx, .xls or .csv file; with states, [(sheet name, rows, whether it is shown)]."""
 	extension = (filename or "").rsplit(".", 1)[-1].lower()
 	if extension == "csv":
 		from frappe.utils.csvutils import read_csv_content
 
-		return [("CSV", read_csv_content(data))]
-	if extension == "xls":
+		sheets = [("CSV", read_csv_content(data), True)]
+	elif extension == "xls":
 		import xlrd
 
 		book = xlrd.open_workbook(file_contents=data)
-		return [(s.name, [s.row_values(i) for i in range(s.nrows)]) for s in book.sheets()]
-	from openpyxl import load_workbook
+		sheets = [(s.name, [s.row_values(i) for i in range(s.nrows)], not s.visibility) for s in book.sheets()]
+	else:
+		from openpyxl import load_workbook
 
-	book = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-	return [(ws.title, [list(row) for row in ws.iter_rows(values_only=True)]) for ws in book.worksheets]
+		book = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+		sheets = [(ws.title, [list(row) for row in ws.iter_rows(values_only=True)], ws.sheet_state == "visible") for ws in book.worksheets]
+	return sheets if states else [(name, rows) for name, rows, _shown in sheets]
 
 
 def _named(doctype, values, title_field) -> dict:
@@ -1720,3 +1752,228 @@ def _number(value):
 
 def _yes(value) -> str:
 	return "Yes" if value else "No"
+
+
+def _plain(text) -> str:
+	"""A description as plain text on one line: no tags, entities or runs of spaces."""
+	return re.sub(r"\s+", " ", html.unescape(strip_html(text or ""))).strip()
+
+
+# ------------------------------------------------------------------ the BOQ to and from Excel
+# the bid's BOQ goes out with each line's cost price, bid price and gross profit, to be worked on in Excel, and comes back
+# from that workbook or from the client's own bill of quantities, whose lines need not be items of the item list
+BOQ_EXCEL_COLUMNS = (
+	("no", "No."), ("item_code", "Item Code"), ("description", "Description"), ("stage", "Stage"), ("uom", "UOM"),
+	("qty", "Qty"), ("cost_rate", "Cost Price"), ("rate", "Bid Price"), ("amount", "Bid Amount"),
+	("gross_profit", "Gross Profit"), ("margin", "Gross Margin %"),
+)
+# the columns in money, headed with the bid's currency
+BOQ_MONEY = ("cost_rate", "rate", "amount", "gross_profit")
+# the headings bills of quantities give the same columns; their Item column numbers the rows, so it is not the item code
+BOQ_HEADINGS = {
+	"no": "no", "itemcode": "item_code", "description": "description", "itemdescription": "description",
+	"descriptionofworks": "description", "particulars": "description", "details": "description", "itemname": "item_name",
+	"stage": "stage", "milestone": "stage", "system": "stage", "phase": "stage", "uom": "uom", "unit": "uom", "units": "uom",
+	"qty": "qty", "quantity": "qty", "quantities": "qty", "costprice": "cost_rate", "unitcost": "cost_rate",
+	"costrate": "cost_rate", "bidprice": "rate", "rate": "rate", "unitrate": "rate", "unitprice": "rate", "price": "rate",
+	"bidamount": "amount", "amount": "amount", "totalamount": "amount", "total": "amount",
+}
+# the currency bills of quantities write after a heading: Rate (Ushs.), Rate Ugshs
+BOQ_HEADING_CURRENCY = re.compile(r"(?:ugshs|ugsh|ushs|ugx|shs|usd)$")
+# units as bills of quantities write them, for the units of the unit list; a lump sum is one unit
+BOQ_UNITS = {
+	**UNIT_ALIASES, "lm": "Meter", "rm": "Meter", "lin m": "Meter", "m2": "Square Meter", "sqm": "Square Meter",
+	"sq m": "Square Meter", "m3": "Cubic Meter", "cum": "Cubic Meter", "cu m": "Cubic Meter", "nr": "Nos", "ea": "Nos",
+	"each": "Nos", "kgs": "Kg", "item": "Unit", "items": "Unit", "ls": "Unit", "l.s": "Unit", "lump sum": "Unit",
+	"lumpsum": "Unit", "sum": "Unit", "lot": "Unit", "ps": "Unit", "p.s": "Unit", "provisional sum": "Unit",
+}
+
+
+@frappe.whitelist()
+def download_boq(opportunity: str | None = None):
+	"""A workbook of the bid's BOQ to work on in Excel and upload again: a row per line with its number, item,
+	description, stage, unit and quantity, its cost price and bid price in the bid's currency, and its bid amount, gross
+	profit and margin as formulas, totalled under the lines; lists of the stages and units to pick from, on a sheet of
+	their own. Without a bid, the headings alone."""
+	from openpyxl import Workbook
+	from openpyxl.styles import Font
+	from openpyxl.worksheet.datavalidation import DataValidation
+
+	doc = _cost_doc("Opportunity", opportunity, "read")
+	rows = (doc.get("items") or []) if doc else []
+	currency = doc.get("currency") if doc else None
+	book = Workbook()
+	sheet = book.active
+	sheet.title = "BOQ"
+	sheet.append([f"{heading} ({currency})" if currency and field in BOQ_MONEY else heading for field, heading in BOQ_EXCEL_COLUMNS])
+	for r, row in enumerate(rows, 2):
+		sheet.append(
+			[
+				row.idx, row.item_code, _plain(row.get("description")) or row.item_name, row.get("muhick_stage"), row.uom,
+				flt(row.qty), flt(row.get("muhick_cost_rate")), flt(row.rate),
+				f"=F{r}*H{r}", f"=I{r}-F{r}*G{r}", f'=IF(I{r}=0,"",J{r}/I{r})',
+			]
+		)
+		# wording that starts with = stays wording, not a formula
+		for cell in sheet[r][1:5]:
+			if isinstance(cell.value, str) and cell.value.startswith("="):
+				cell.data_type = "s"
+	end = len(rows) + 1
+	if rows:
+		total = end + 1
+		sheet.append([None, None, "Total", None, None, None, None, None, f"=SUM(I2:I{end})", f"=SUM(J2:J{end})", f'=IF(I{total}=0,"",J{total}/I{total})'])
+		for cell in sheet[total]:
+			cell.font = Font(bold=True)
+	for r in range(2, end + 2 if rows else 2):
+		for column in "GHIJ":
+			sheet[f"{column}{r}"].number_format = "#,##0.00"
+		sheet[f"K{r}"].number_format = "0.0%"
+	for cell in sheet[1]:
+		cell.font = Font(bold=True)
+	sheet.freeze_panes = "A2"
+	for column, width in zip("ABCDEFGHIJK", (6, 22, 60, 22, 10, 10, 16, 16, 18, 18, 14)):
+		sheet.column_dimensions[column].width = width
+	lists = book.create_sheet("Lists")
+	for column, picked, values in (
+		("A", "D", ["Stage", *frappe.get_all("Task Type", pluck="name", order_by="name asc")]),
+		("B", "E", ["UOM", *frappe.get_all("UOM", pluck="name", order_by="name asc")]),
+	):
+		for r, value in enumerate(values, 1):
+			lists[f"{column}{r}"] = value
+		lists[f"{column}1"].font = Font(bold=True)
+		lists.column_dimensions[column].width = 30
+		# offered, not forced: a client's own units and stages are read as well
+		rule = DataValidation(type="list", formula1=f"Lists!${column}$2:${column}${max(len(values), 2)}", allow_blank=True, showErrorMessage=False)
+		rule.add(f"{picked}2:{picked}{end + 200}")
+		sheet.add_data_validation(rule)
+	out = io.BytesIO()
+	book.save(out)
+	frappe.response["filename"] = f"{opportunity or _('Opportunity')} - BOQ.xlsx"
+	frappe.response["filecontent"] = out.getvalue()
+	frappe.response["type"] = "binary"
+
+
+@frappe.whitelist()
+def read_boq(filename: str, content: str, opportunity: str | None = None) -> dict:
+	"""The BOQ lines of an uploaded Excel (.xlsx or .xls) or CSV file, checked row by row: {lines, errors, notes}.
+
+	Each shown sheet with a heading row naming Description or Item Code, and Qty, is read: the workbook downloaded from
+	here, or the client's own bill of quantities (Item, Description, Unit, Qty, Rate, Amount). A row with a quantity, or
+	with a unit and a rate or amount (a lump sum, one of its unit), is a line; other rows are headings, notes and totals.
+	A heading naming a milestone gives the lines under it that stage, until the next heading in capitals. A line need
+	not be an item of the item list: one that names none keeps its description. A price that is not a number is left
+	out; with any other error nothing is taken, so the file can be corrected and uploaded again."""
+	_cost_doc("Opportunity", opportunity, "write")
+	units = {name.lower(): name for name in frappe.get_all("UOM", pluck="name")}
+	milestones = _stage_index(frappe.get_all("Task Type", pluck="name"))
+	raw, hidden = [], []
+	for sheet, rows, shown in _read_sheets(filename, base64.b64decode(content.split(",", 1)[-1]), states=True):
+		if shown:
+			raw += _boq_sheet_lines(sheet, rows, milestones)
+		elif _boq_heading_row(rows)[0] is not None:
+			hidden.append(sheet)
+	if not raw:
+		return {
+			"lines": [], "notes": [],
+			"errors": [_("No BOQ lines found. A sheet needs a heading row naming Description and Qty, as in the Excel file downloaded from here.")],
+		}
+	if len(raw) > 5000:
+		return {"lines": [], "notes": [], "errors": [_("The file has {0} lines; a BOQ takes up to 5,000.").format(len(raw))]}
+	items = _named("Item", {_text(values.get("item_code")) for _where, values in raw} - {""}, "item_name")
+	lines, errors, unknown = [], [], defaultdict(set)
+	for where, values in raw:
+		line, problems = {"rate": None, "cost_rate": None}, []
+		code = _text(values.get("item_code"))
+		line["item_code"] = items.get(code.lower()) if code else None
+		if code and not line["item_code"]:
+			unknown[_("Not in the item list, kept as the line's description")].add(code)
+		item_name = frappe.get_cached_value("Item", line["item_code"], "item_name") if line["item_code"] else None
+		line["description"] = _text(values.get("description")) or _text(values.get("item_name")) or item_name or code
+		line["item_name"] = item_name or line["description"][:140]
+		for field in ("qty", "rate", "cost_rate", "amount"):
+			if not _given(values.get(field)):
+				continue
+			number = _number(values.get(field))
+			if number is not None:
+				line[field] = number
+			elif field == "qty":
+				problems.append(_("{0} is not a number").format(_text(values.get(field))))
+			else:
+				unknown[_("Not a price, left out")].add(_text(values.get(field)))
+		amount = line.pop("amount", None)
+		line["qty"] = line.get("qty", 1.0)
+		if line["rate"] is None and amount and line["qty"]:
+			line["rate"] = amount / line["qty"]
+		number = _number(values.get("no")) if _given(values.get("no")) else None
+		line["no"] = int(number) if number is not None and float(number).is_integer() else None
+		stage = _text(values.get("stage"))
+		line["stage"] = _match_stage(stage, milestones) if stage else None
+		if stage and not line["stage"]:
+			unknown[_("Stages not in the milestone list, left blank")].add(stage)
+		line["uom"] = _boq_unit(_text(values.get("uom")), units, unknown)
+		if problems:
+			errors.append(f"{where}: {'; '.join(problems)}")
+		lines.append(line)
+	notes = [f"{title}: {', '.join(sorted(texts))}" for title, texts in unknown.items()]
+	if hidden:
+		notes.append(_("Hidden sheets not read: {0}").format(", ".join(hidden)))
+	return {"lines": [] if errors else lines, "errors": errors, "notes": notes}
+
+
+def _boq_sheet_lines(sheet, rows, milestones) -> list:
+	"""[(where, values)] of the lines of one sheet, each with the stage it is under (see read_boq)."""
+	header, columns = _boq_heading_row(rows)
+	if header is None:
+		return []
+	lines, stage = [], None
+	for number, row in enumerate(rows[header + 1 :], header + 2):
+		values = {field: row[c] if c < len(row) else None for c, field in columns.items()}
+		text = _text(values.get("description")) or _text(values.get("item_name")) or _text(values.get("item_code"))
+		priced = _given(values.get("rate")) or _given(values.get("amount"))
+		if not text or not (_given(values.get("qty")) or (_given(values.get("uom")) and priced)):
+			heading = _heading_text(text or _row_text(row))
+			if heading and "total" not in heading.lower():
+				named = _match_stage(heading, milestones)
+				if named or _looks_like_heading(heading):
+					stage = named
+			continue
+		values["stage"] = _text(values.get("stage")) or stage or ""
+		lines.append((_("{0} row {1}").format(sheet, number), values))
+	return lines
+
+
+def _boq_heading_row(rows):
+	"""(index, {column: field}) of a sheet's heading row among its first rows: one naming Description or Item Code, and
+	Qty. (None, None) for a sheet without lines."""
+	for index, row in enumerate(rows[:15]):
+		columns = {}
+		for c, value in enumerate(row):
+			field = BOQ_HEADINGS.get(_boq_heading(value))
+			if field and field not in columns.values():
+				columns[c] = field
+		found = set(columns.values())
+		if found & {"description", "item_name", "item_code"} and "qty" in found:
+			return index, columns
+	return None, None
+
+
+def _boq_heading(value) -> str:
+	"""A heading as a key, without its bracketed notes and currency: "Bid Price (UGX)" -> bidprice, " Rate Ugshs" -> rate."""
+	key = _key(re.sub(r"\([^)]*\)", " ", _text(value)))
+	return BOQ_HEADING_CURRENCY.sub("", key) or key
+
+
+def _boq_unit(text, units, unknown):
+	"""The unit list's unit a BOQ line names, as such or as bills of quantities write it; None for none."""
+	if not text:
+		return None
+	key = text.lower().rstrip(".").strip()
+	found = units.get(text.lower()) or units.get(key) or units.get(BOQ_UNITS.get(key, "").lower())
+	if not found:
+		unknown[_("Units not in the unit list, left blank")].add(text)
+	return found
+
+
+def _given(value) -> bool:
+	"""Whether a cell holds anything but a dash, which bills of quantities write for nothing."""
+	return bool(_text(value).strip("-\u2013\u2014 "))
