@@ -549,9 +549,14 @@ and certificates, retention, payments and the controls around them.
   order instead, also by name as Muhick Import PO: the supplier boxed with the order's number and date, the lines in
   the order's currency, the sub-total, each charge such as the freight to the port, and the total at the order's
   incoterm and named place with the currency's sign; then the amount in words, the payment terms (the payment schedule
-  as described, else the payment terms type), the delivery terms, the three signatures and the notes. The RFQ is addressed to the supplier it is sent to, with rate and
-  amount left blank and room for its terms, signature and stamp. The Variation Order gives the change in contract value
-  and the contract value before and after, for the company and the client to sign.
+  as described, else the payment terms type), the delivery terms, the three signatures and the notes. The RFQ, in the
+  house colours (a navy band over a mint-to-blue stripe), is addressed to the supplier it is printed or sent for: its
+  address, phone, email and contact beside the request's date, required-by date and delivery terms; the lines with
+  Availability, Unit Rate and Amount tinted for the supplier to fill; the sub-total, VAT and total (on an import, the
+  freight to the named place under a C or D incoterm and the total at the incoterm); what the quotation must state;
+  who prepared it, room for the supplier's name, signature and stamp, where to send the quotation, and the notes. The
+  Variation Order gives the change in contract value and the contract value before and after, for the company and the
+  client to sign.
 - An "Approval Form" print format for each of the 23 documents that are submitted: the document,
   the record of who approved it and when, and signature boxes. Pick it in the print view, or make
   it the default for a document in Customize Form.

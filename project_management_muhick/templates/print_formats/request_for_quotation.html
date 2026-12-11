@@ -1,107 +1,185 @@
-{#- What a supplier receives: the items to quote for and when they are needed, the rate and amount left for its prices, and
-    room for its terms, signature and stamp. It shows no budget and no other supplier. Printed for one supplier, it is
-    addressed to that supplier. -#}
+{#- What a supplier receives, in the house colours (navy, with the mint-to-blue stripe): the request's number; the supplier it
+    is addressed to, with its address, phone, email and contact, beside the request's date, when the goods are needed and
+    the delivery terms; the items to quote for, with the availability, unit rate and amount tinted for the supplier to
+    fill, then the totals (VAT on a request without an incoterm; under a C or D incoterm, which has the supplier carry
+    the goods, the freight to the named place; the total at the incoterm); what its quotation must state; who prepared
+    the request and room for the supplier's name, signature and stamp; where to send the quotation; and the notes from
+    the request's terms and conditions. It shows no budget and no other supplier. Printed for one supplier (Download
+    PDF, or the copy emailed to it), it is addressed to that supplier. -#}
 {%- from "templates/print_formats/standard_macros.html" import add_header with context -%}
 {%- macro number(value) -%}{{ ("%.3f" | format(value or 0)).rstrip("0").rstrip(".") }}{%- endmacro -%}
+{%- macro first_of(values) -%}{{ values | select | first or "" }}{%- endmacro -%}
 {%- set supplier = doc.vendor or (doc.suppliers[0].supplier if doc.suppliers and doc.suppliers | length == 1 else None) -%}
-{%- set row = (doc.suppliers | selectattr("supplier", "equalto", supplier) | list | first) if supplier and doc.suppliers else None -%}
-{%- set supplier_name = (row.supplier_name if row else None) or (frappe.db.get_value("Supplier", supplier, "supplier_name") if supplier else None) -%}
+{%- set row = ((doc.suppliers or []) | selectattr("supplier", "equalto", supplier) | list | first) if supplier else None -%}
+{%- set r = row or {} -%}
+{%- set p = (frappe.db.get_value("Supplier", supplier, ["supplier_name", "supplier_primary_address", "mobile_no", "email_id"], as_dict=True) if supplier else None) or {} -%}
+{%- set c = (frappe.db.get_value("Contact", r.contact, ["full_name", "mobile_no", "phone", "email_id"], as_dict=True) if r.contact else None) or {} -%}
+{#- its primary address, else the first of its addresses, primary ones first -#}
+{%- set fields = ["address_line1", "address_line2", "city", "country", "phone", "email_id"] -%}
+{%- set a = (frappe.db.get_value("Address", p.supplier_primary_address, fields, as_dict=True) if p.supplier_primary_address else None) or {} -%}
+{%- if supplier and not a -%}
+	{%- set linked = frappe.get_all("Address", filters=[["Dynamic Link", "link_doctype", "=", "Supplier"], ["Dynamic Link", "link_name", "=", supplier], ["disabled", "=", 0]], fields=fields + ["is_primary_address"]) -%}
+	{%- set a = (linked | sort(attribute="is_primary_address", reverse=True) | first) if linked else {} -%}
+{%- endif -%}
+{%- set place = doc.named_place or "" -%}
+{%- set carriage = doc.incoterm and doc.incoterm[:1] in ("C", "D") -%}
+{%- set dated = doc.items | selectattr("schedule_date") | rejectattr("schedule_date", "equalto", doc.schedule_date) | list | length > 0 -%}
+{%- set columns = 8 if dated else 7 -%}
+{%- set send_to = (frappe.db.get_value("User", doc.owner, "email") if doc.owner else None) or doc.owner or "" -%}
 
 <style>
-	.muhick-rfq { font-size: 12px; }
-	.muhick-rfq h2 { margin: 6px 0 14px; text-align: center; font-size: 16px; font-weight: bold; letter-spacing: 1px; }
-	.muhick-rfq h3 { margin: 16px 0 6px; font-size: 13px; font-weight: bold; }
+	.muhick-rfq { font-size: 12px; color: #1d2340; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 	.muhick-rfq table { width: 100%; border-collapse: collapse; }
-	.muhick-rfq table.head > tbody > tr > td { vertical-align: top; }
-	.muhick-rfq table.to { border: 1px solid #333; }
-	.muhick-rfq table.to td, .muhick-rfq table.ref td { padding: 2px 6px; vertical-align: top; }
-	.muhick-rfq td.label { width: 34%; font-weight: bold; white-space: nowrap; }
-	.muhick-rfq .message { margin: 12px 0 4px; }
-	.muhick-rfq table.lines { margin-top: 10px; }
-	.muhick-rfq table.lines th, .muhick-rfq table.lines td { border: 1px solid #333; padding: 3px 6px; vertical-align: top; }
-	.muhick-rfq table.lines th { background: #f4f5f6; }
-	.muhick-rfq .num { text-align: right; white-space: nowrap; }
-	.muhick-rfq tr.total td { font-weight: bold; }
-	.muhick-rfq table.terms { margin-top: 10px; }
-	.muhick-rfq table.terms td { padding: 3px 6px 3px 0; vertical-align: top; }
-	.muhick-rfq table.reply td { border: 1px solid #999; padding: 5px 8px; vertical-align: top; }
-	.muhick-rfq td.blank { height: 26px; }
-	.muhick-rfq td.tall { height: 56px; }
-	.muhick-rfq .notes { margin-top: 14px; font-size: 11px; }
+	.print-format .muhick-rfq td, .print-format .muhick-rfq th { padding: 4px 7px !important; }
+	.muhick-rfq table.band td { background: #0f1a4a; color: #ffffff; }
+	.print-format .muhick-rfq table.band td { padding: 9px 12px !important; vertical-align: middle !important; }
+	.muhick-rfq .title { font-size: 17px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; }
+	.muhick-rfq .number { text-align: right; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+	.muhick-rfq .number b { font-size: 13px; letter-spacing: 0; text-transform: none; }
+	.muhick-rfq .stripe { height: 4px; background: #0b4ff3; background: -webkit-linear-gradient(left, #00d9a3, #09b2fe, #0b4ff3); background: linear-gradient(to right, #00d9a3, #09b2fe, #0b4ff3); }
+	.muhick-rfq .stripe.end { margin-top: 16px; height: 3px; }
+	.muhick-rfq table.panels { margin-top: 12px; }
+	.print-format .muhick-rfq td.cell { padding: 0 !important; }
+	.muhick-rfq td.gap { width: 2%; }
+	.muhick-rfq table.panel { border: 1px solid #c9d3ea; }
+	.muhick-rfq table.panel th { background: #eef3fe; color: #0f1a4a; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; text-align: left; border-bottom: 2px solid #0b4ff3; }
+	.muhick-rfq table.panel td { border-bottom: 1px solid #e6ebf5; }
+	.muhick-rfq table.panel td.label { width: 34%; color: #5a6485; font-size: 10px; font-weight: bold; letter-spacing: 0.5px; text-transform: uppercase; white-space: nowrap; }
+	.muhick-rfq .strong { font-weight: bold; color: #0f1a4a; }
+	.muhick-rfq .message { margin: 12px 0 8px; padding: 6px 10px; background: #f2fbf8; border-left: 3px solid #00d9a3; font-style: italic; }
+	.muhick-rfq table.lines th { background: #0f1a4a; color: #ffffff; font-size: 10.5px; font-weight: bold; border: 1px solid #0f1a4a; text-align: left; }
+	.muhick-rfq table.lines th.centre, .muhick-rfq table.lines td.centre { text-align: center; }
+	.muhick-rfq table.lines th.num, .muhick-rfq table.lines td.num { text-align: right; white-space: nowrap; }
+	.muhick-rfq table.lines th.fill-head { background: #0b4ff3; border-color: #0b4ff3; text-align: center; }
+	.muhick-rfq table.lines td { border: 1px solid #c9d3ea; }
+	.muhick-rfq table.lines tr.line:nth-child(even) td { background: #f7f9fe; }
+	.muhick-rfq table.lines td.fill { background: #effaf6; }
+	.muhick-rfq table.lines tr.line:nth-child(even) td.fill { background: #e6f6ef; }
+	.muhick-rfq table.lines td.sum { text-align: right; font-weight: bold; color: #0f1a4a; }
+	.muhick-rfq table.lines tr.total td { background: #eef3fe; color: #0f1a4a; font-weight: bold; text-transform: uppercase; border-top: 2px solid #0f1a4a; }
+	.muhick-rfq table.lines tr.total td.fill { background: #dff4eb; }
+	.muhick-rfq small.part { color: #5a6485; }
+	.muhick-rfq table.quote { margin-top: 14px; page-break-inside: avoid; }
+	.muhick-rfq table.quote td.label { width: 20%; }
+	.muhick-rfq table.quote td.blank { border-bottom: 1px dotted #5a6485; height: 24px; }
+	.muhick-rfq table.signatures { margin-top: 14px; page-break-inside: avoid; }
+	.muhick-rfq td.sign-box { width: 49%; border: 1px solid #c9d3ea; border-top: 3px solid #0f1a4a; }
+	.print-format .muhick-rfq td.sign-box { padding: 8px 10px !important; }
+	.muhick-rfq .caption { color: #0f1a4a; font-size: 10px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 4px; }
+	.muhick-rfq .signer { font-weight: bold; text-transform: uppercase; }
+	.muhick-rfq .sign-line { border-bottom: 1px solid #1d2340; height: 26px; }
+	.muhick-rfq .under { color: #5a6485; font-size: 10px; margin-bottom: 2px; }
+	.print-format .muhick-rfq table.inner td { padding: 0 !important; }
+	.print-format .muhick-rfq table.inner td.stamp-cell { width: 96px; vertical-align: middle !important; }
+	.muhick-rfq .stamp { width: 76px; height: 76px; margin-left: auto; border: 2px dashed #9fb0d9; border-radius: 50%; color: #9fb0d9; font-size: 10px; letter-spacing: 2px; line-height: 76px; text-align: center; text-transform: uppercase; }
+	.muhick-rfq .send-to { margin-top: 12px; padding: 7px 10px; background: #eef3fe; border-left: 4px solid #0b4ff3; }
+	.muhick-rfq .notes { margin-top: 12px; padding: 8px 10px; border: 1px solid #e0e5f0; background: #fafbfd; font-size: 11px; page-break-inside: avoid; }
 </style>
 
 <div class="muhick-rfq">
 	{{ add_header(1, 1, doc, letter_head, no_letterhead, footer, print_settings, "<span></span>") }}
-	<h2>{{ _("REQUEST FOR QUOTATION") }}</h2>
-
-	<table class="head">
+	<table class="band">
 		<tr>
-			<td style="width: 58%">
-				<table class="to">
-					<tr><td class="label">{{ _("To") }}:</td><td>{{ supplier_name or "" }}</td></tr>
-					<tr><td class="label">{{ _("Contact Person") }}:</td><td>{{ (row.contact if row else None) or "" }}</td></tr>
-					<tr><td class="label">{{ _("Email") }}:</td><td>{{ (row.email_id if row else None) or "" }}</td></tr>
+			<td class="title">{{ _("Request for Quotation") }}</td>
+			<td class="number">{{ _("RFQ No.") }} <b>{{ doc.name }}</b></td>
+		</tr>
+	</table>
+	<div class="stripe"></div>
+
+	<table class="panels">
+		<tr>
+			<td class="cell" style="width: 57%">
+				<table class="panel">
+					<tr><th colspan="2">{{ _("Supplier") }}</th></tr>
+					<tr><td class="label">{{ _("To") }}</td><td class="strong">{{ first_of([r.supplier_name, p.supplier_name, supplier]) }}</td></tr>
+					<tr><td class="label">{{ _("Address") }}</td><td>{{ [a.address_line1, a.address_line2, a.city, a.country] | select | join(", ") }}</td></tr>
+					<tr><td class="label">{{ _("Tel No") }}</td><td>{{ first_of([c.mobile_no, c.phone, p.mobile_no, a.phone]) }}</td></tr>
+					<tr><td class="label">{{ _("Email") }}</td><td>{{ first_of([r.email_id, c.email_id, p.email_id, a.email_id]) }}</td></tr>
+					<tr><td class="label">{{ _("Contact Person") }}</td><td>{{ first_of([c.full_name, r.contact]) }}</td></tr>
 				</table>
 			</td>
-			<td style="width: 42%; padding-left: 24px">
-				<table class="ref">
-					<tr><td class="label">{{ _("RFQ No.") }}:</td><td>{{ doc.name }}</td></tr>
-					<tr><td class="label">{{ _("Date") }}:</td><td>{{ frappe.utils.format_date(doc.transaction_date) if doc.transaction_date else "" }}</td></tr>
-					{% if doc.schedule_date %}<tr><td class="label">{{ _("Required By") }}:</td><td>{{ frappe.utils.format_date(doc.schedule_date) }}</td></tr>{% endif %}
+			<td class="cell gap"></td>
+			<td class="cell" style="width: 41%">
+				<table class="panel">
+					<tr><th colspan="2">{{ _("Request Details") }}</th></tr>
+					<tr><td class="label">{{ _("Date") }}</td><td class="strong">{{ frappe.utils.format_date(doc.transaction_date) if doc.transaction_date else "" }}</td></tr>
+					<tr><td class="label">{{ _("Required By") }}</td><td class="strong">{{ frappe.utils.format_date(doc.schedule_date) if doc.schedule_date else "" }}</td></tr>
+					{% if doc.incoterm %}<tr><td class="label">{{ _("Delivery Terms") }}</td><td class="strong">{{ doc.incoterm }}{% if place %} {{ place }}{% endif %}</td></tr>{% endif %}
+					{% if doc.shipping_address_display %}<tr><td class="label">{{ _("Deliver To") }}</td><td>{{ doc.shipping_address_display }}</td></tr>{% endif %}
 				</table>
 			</td>
 		</tr>
 	</table>
 
-	{% if doc.message_for_supplier %}<div class="message">{{ doc.message_for_supplier }}</div>{% endif %}
+	<div class="message">{{ doc.message_for_supplier or _("Please quote your best prices and availability for the following:") }}</div>
 
 	<table class="lines">
 		<thead>
 			<tr>
-				<th style="width: 6%">{{ _("No.") }}</th>
-				<th>{{ _("Description") }}</th>
-				<th class="num" style="width: 9%">{{ _("Quantity") }}</th>
-				<th style="width: 8%">{{ _("Unit") }}</th>
-				<th style="width: 12%">{{ _("Required By") }}</th>
-				<th class="num" style="width: 14%">{{ _("Unit Rate") }}</th>
-				<th class="num" style="width: 16%">{{ _("Amount") }}</th>
+				<th class="centre" style="width: 5%">{{ _("No.") }}</th>
+				<th>{{ _("Descriptions") }}</th>
+				<th class="num" style="width: 7%">{{ _("Qty") }}</th>
+				<th class="centre" style="width: 7%">{{ _("Unit") }}</th>
+				{% if dated %}<th class="centre" style="width: 11%">{{ _("Required By") }}</th>{% endif %}
+				<th class="fill-head" style="width: 13%">{{ _("Availability") }}</th>
+				<th class="fill-head" style="width: 12%">{{ _("Unit Rate") }}</th>
+				<th class="fill-head" style="width: 13%">{{ _("Amount") }}</th>
 			</tr>
 		</thead>
 		<tbody>
 			{% for item in doc.items %}
-			<tr>
-				<td class="num">{{ loop.index }}</td>
-				<td>{{ item.description or item.item_name }}{% if item.supplier_part_no %}<br><small>{{ _("Your Part No.") }}: {{ item.supplier_part_no }}</small>{% endif %}</td>
-				<td class="num">{{ number(item.qty) }}</td>
-				<td>{{ item.uom or "" }}</td>
-				<td>{{ frappe.utils.format_date(item.schedule_date) if item.schedule_date else "" }}</td>
-				<td></td>
-				<td></td>
+			<tr class="line">
+				<td class="centre">{{ loop.index }}</td>
+				<td>{{ item.description or item.item_name or "" }}{% if item.supplier_part_no %}<br><small class="part">{{ _("Your Part No.") }}: {{ item.supplier_part_no }}</small>{% endif %}</td>
+				<td class="num">{{ number(item.qty) if item.qty else "" }}</td>
+				<td class="centre">{{ item.uom or "" }}</td>
+				{% if dated %}<td class="centre">{{ frappe.utils.format_date(item.schedule_date) if item.schedule_date else "" }}</td>{% endif %}
+				<td class="fill"></td>
+				<td class="fill"></td>
+				<td class="fill"></td>
 			</tr>
 			{% endfor %}
-			<tr class="total"><td colspan="6" class="num">{{ _("Total") }}</td><td></td></tr>
-			<tr><td colspan="6" class="num">{{ _("VAT") }}</td><td></td></tr>
-			<tr class="total"><td colspan="6" class="num">{{ _("Total including VAT") }}</td><td></td></tr>
+			<tr><td colspan="{{ columns - 1 }}" class="sum">{{ _("Sub-Total") }}</td><td class="fill"></td></tr>
+			{% if carriage %}<tr><td colspan="{{ columns - 1 }}" class="sum">{{ _("Freight to {0}").format(place) if place else _("Freight") }}</td><td class="fill"></td></tr>{% endif %}
+			{% if not doc.incoterm %}<tr><td colspan="{{ columns - 1 }}" class="sum">{{ _("VAT") }}</td><td class="fill"></td></tr>{% endif %}
+			<tr class="total"><td colspan="{{ columns - 1 }}" class="sum">{{ _("Total Amount") }}{% if doc.incoterm %} {{ doc.incoterm }}{% if place %} {{ place }}{% endif %}{% endif %}</td><td class="fill"></td></tr>
 		</tbody>
 	</table>
 
-	{% if doc.incoterm or doc.shipping_address_display %}
-	<table class="terms">
-		{% if doc.incoterm %}<tr><td class="label">{{ _("Incoterm") }}:</td><td>{{ doc.incoterm }}{% if doc.named_place %} {{ doc.named_place }}{% endif %}</td></tr>{% endif %}
-		{% if doc.shipping_address_display %}<tr><td class="label">{{ _("Deliver To") }}:</td><td>{{ doc.shipping_address_display }}</td></tr>{% endif %}
-	</table>
-	{% endif %}
-
-	<h3>{{ _("Your Quotation") }}</h3>
-	<table class="reply">
-		<tr><td class="label">{{ _("Currency") }}</td><td class="blank"></td></tr>
-		<tr><td class="label">{{ _("Delivery Period") }}</td><td class="blank"></td></tr>
-		<tr><td class="label">{{ _("Payment Terms") }}</td><td class="blank"></td></tr>
-		<tr><td class="label">{{ _("Valid Until") }}</td><td class="blank"></td></tr>
-		<tr><td class="label">{{ _("Name, Signature and Stamp") }}</td><td class="blank tall"></td></tr>
-		<tr><td class="label">{{ _("Date") }}</td><td class="blank"></td></tr>
+	<table class="panel quote">
+		<tr><th colspan="4">{{ _("Your Quotation") }}</th></tr>
+		<tr><td class="label">{{ _("Currency") }}</td><td class="blank"></td><td class="label">{{ _("Valid Until") }}</td><td class="blank"></td></tr>
+		<tr><td class="label">{{ _("Payment Terms") }}</td><td class="blank" colspan="3"></td></tr>
+		<tr><td class="label">{{ _("Delivery Period") }}</td><td class="blank" colspan="3"></td></tr>
 	</table>
 
-	{% if doc.terms %}<div class="notes"><b>{{ _("Terms and Conditions") }}</b>{{ doc.terms }}</div>{% endif %}
-	<p style="margin-top: 14px">{{ _("Send your quotation to {0}, {1}.").format(frappe.get_fullname(doc.owner), doc.owner) }}</p>
+	<table class="signatures">
+		<tr>
+			<td class="sign-box">
+				<div class="caption">{{ _("Prepared by") }}</div>
+				<div class="signer">{{ frappe.get_fullname(doc.owner) if doc.owner else "" }}</div>
+				<div class="sign-line"></div><div class="under">{{ _("Signature") }}</div>
+				<div class="sign-line"></div><div class="under">{{ _("Date") }}</div>
+			</td>
+			<td class="cell gap"></td>
+			<td class="sign-box">
+				<div class="caption">{{ _("Supplier's Name, Signature and Stamp") }}</div>
+				<table class="inner">
+					<tr>
+						<td>
+							<div class="sign-line"></div><div class="under">{{ _("Name") }}</div>
+							<div class="sign-line"></div><div class="under">{{ _("Signature") }}</div>
+							<div class="sign-line"></div><div class="under">{{ _("Date") }}</div>
+						</td>
+						<td class="stamp-cell"><div class="stamp">{{ _("Stamp") }}</div></td>
+					</tr>
+				</table>
+			</td>
+		</tr>
+	</table>
+
+	<div class="send-to">{{ _("Please send your quotation to {0}, {1}.").format("<b>" ~ (frappe.get_fullname(doc.owner) if doc.owner else "") ~ "</b>", send_to) }}</div>
+
+	{% if doc.terms %}<div class="notes"><div class="caption">{{ _("Note") }}</div>{{ doc.terms }}</div>{% endif %}
+	<div class="stripe end"></div>
 </div>
