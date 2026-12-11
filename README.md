@@ -23,8 +23,7 @@ and certificates, retention, payments and the controls around them.
   system in each currency and in the bid's with their cost and gross profit, the exchange rates, the
   import taxes in its prices, and the bid price without VAT, the gross margin, the VAT and the bid
   price with it. The stage goes with the lines to the quotation and the sales order;
-  the project's BOQ is created from the sales order's lines, and the activity plan can take its
-  milestones, and the items each one needs, from the BOQ's stages.
+  the project's BOQ is created from the sales order's lines.
 - The BOQ to and from Excel: Download under the BOQ table gives its saved lines with their cost price,
   bid price and gross profit, the amounts as formulas. Upload (.xlsx, .xls or .csv) takes that workbook
   back, or the client's own bill of quantities (Item, Description, Unit, Qty, Rate, Amount, with its
@@ -131,9 +130,18 @@ and certificates, retention, payments and the controls around them.
   only where neither a row nor a group above it has predecessors. A row is a subtask of the row whose ID
   it names as its Group Task ID, a row with subtasks is a group task, and Type on each row says which it
   is. The top rows are the milestones, past a row that only wraps them such as the project's name. All
-  are standard ERPNext Tasks in the same tree, loaded from a Project Template, uploaded from Excel (also
-  a scheduling tool's export; Schedule > Download Template gives an empty sheet, with an example and how
-  to fill it in) or entered on the plan. Each milestone is a card, with + Add Subtask under
+  are standard ERPNext Tasks in the same tree, loaded from the budget or a Project Template, uploaded from
+  Excel (also a scheduling tool's export; Schedule > Download Template gives an empty sheet, with an example
+  and how to fill it in) or entered on the plan. Schedule > Get Milestones takes a milestone for each stage
+  of the project's budget, in the budget's order, keeping a milestone task the project already has with what is
+  under it, and fills Local Procurement and Import Procurement with the goods each stage buys (one row per
+  item, in its stock unit; what comes from stock is left out). Pick a Project Template there to load it
+  instead; a project whose budget names no stage takes its own tasks, else its BOQ's stages. Each save of a
+  draft plan takes from the budget what it gives the plan's milestones: of an item, what the two tabs do
+  not list yet under the milestone is added (so moving rows under activities keeps them), and each
+  subcontracted work (a line under a cost code of the Subcontract category) gets a Subcontractors row from
+  the milestone's start, named by its description, with the supplier the line names as the proposed
+  subcontractor, unless an activity of that name in the milestone is subcontracted. Each milestone is a card, with + Add Subtask under
   each group; milestones and group tasks fold, and each subtask has a responsibility to filter by. Once
   approved, each milestone shows its tasks
   done and where it stands, on the plan and on the project, with the client's sign-off requested by email
@@ -644,7 +652,7 @@ again: it only creates what is missing.
   project task must belong to a milestone (the Task field "Milestone / Phase"). A milestone's form
   shows its activities, the items the plan needs for it against what has been requested, its budget,
   and (under Connections) its material requests, stock entries, labour, requisitions and claims. Keep standard phase lists
-  in Project Templates; "Get Milestones" on a new activity plan loads one. The plan sets each task's
+  in Project Templates; "Get Milestones" on a new activity plan loads the one picked, else the budget's stages. The plan sets each task's
   name, dates and weight (change them through a plan revision); progress on the activities rolls up
   through their sections to the milestone and then to the project, a longer activity counting for more
   unless it is given a weight. Give items a Default Cost Code so budget lines fill it in.

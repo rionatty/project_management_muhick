@@ -454,7 +454,9 @@ def _draft_rfq(plan, row, today):
 	from project_management_muhick.muhick_projects import budget_engine
 
 	task = next(phase.phase for phase in plan.phases if phase.phase_name == row.phase_name)
-	end = next((a.end_date for a in plan.activities if a.phase_name == row.phase_name and a.subject == row.activity), None)
+	end = next((a.end_date for a in plan.activities if a.phase_name == row.phase_name and a.subject == row.activity), None) or next(
+		(phase.planned_end for phase in plan.phases if phase.phase_name == row.phase_name), None
+	)
 	service = setting("subcontract_service_item")
 	scope = escape_html(row.scope or row.activity).replace("\n", "<br>")
 	rfq = frappe.new_doc("Subcontract RFQ")

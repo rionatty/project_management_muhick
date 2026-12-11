@@ -341,7 +341,8 @@ function download_template() {
 	window.open("/api/method/project_management_muhick.muhick_projects.doctype.project_activity_plan.project_activity_plan.download_schedule");
 }
 
-// load the milestones and their activities from a Project Template, or from the project's own tasks
+// load the milestones and their activities from a Project Template, else from the project's budget with the goods each
+// stage buys
 function get_phases(frm) {
 	frappe.prompt(
 		[
@@ -360,20 +361,41 @@ function get_phases(frm) {
 				})
 				.then((r) => {
 					if (!r.phases.length) {
-						frappe.msgprint(__("No milestones found. Add them in the table, or set up a Project Template."));
+						frappe.msgprint(__("No milestones found. Give the budget's lines their stages, add the milestones in the table, or pick a Project Template."));
 						return;
 					}
-					frm.clear_table("phases");
-					frm.clear_table("activities");
-					r.phases.forEach((row) => frm.add_child("phases", row));
-					r.activities.forEach((row) => frm.add_child("activities", row));
-					if ((r.items || []).length) {
-						frm.clear_table("items");
-						r.items.forEach((row) => frm.add_child("items", row));
+					const source = frappe.utils.escape_html(r.source);
+					const tabs = ITEM_TABLES.filter((table) => r[table]);
+					const take = () => {
+						frm.clear_table("phases");
+						frm.clear_table("activities");
+						r.phases.forEach((row) => frm.add_child("phases", row));
+						r.activities.forEach((row) => frm.add_child("activities", row));
+						tabs.forEach((table) => {
+							frm.clear_table(table);
+							r[table].forEach((row) => frm.add_child(table, row));
+						});
+						frm.refresh_fields();
+						frm.dirty();
+						work_out(frm);
+						const items = tabs.reduce((count, table) => count + r[table].length, 0);
+						frappe.show_alert({
+							message: items
+								? __("{0} milestone(s) and {1} item(s) taken from {2}. Save to keep them.", [r.phases.length, items, source])
+								: __("{0} milestone(s) taken from {1}. Save to keep them.", [r.phases.length, source]),
+							indicator: "green",
+						});
+					};
+					if (["phases", "activities", ...tabs].some((table) => (frm.doc[table] || []).length)) {
+						frappe.confirm(
+							tabs.length
+								? __("Replace this plan's milestones, schedule and procurement items with those from {0}?", [source])
+								: __("Replace this plan's milestones and schedule with those from {0}?", [source]),
+							take
+						);
+					} else {
+						take();
 					}
-					frm.refresh_fields();
-					frm.dirty();
-					work_out(frm);
 				});
 		},
 		__("Get Milestones"),

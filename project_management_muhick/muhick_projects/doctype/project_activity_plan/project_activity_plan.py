@@ -30,6 +30,7 @@ activity's RFQ, is drafted ahead of its order-by or engage-by date (procurement_
 import base64
 import io
 import re
+from collections import defaultdict
 from datetime import date, datetime, timedelta
 
 import frappe
@@ -100,6 +101,8 @@ class ProjectActivityPlan(Document):
 		self.check_single_open_plan()
 		self.work_out_schedule()
 		self.validate_phases()
+		if self.docstatus == 0:
+			self.take_from_budget()
 		self.validate_items()
 		self.set_subcontracts()
 		self.set_summary()
@@ -195,6 +198,50 @@ class ProjectActivityPlan(Document):
 				rows.setdefault((row.phase_name, row.subject), row)
 		return rows
 
+	def take_from_budget(self):
+		"""While the plan is a draft, what the project's budget gives each of its milestones: the goods it buys, on the
+		Local or Import Procurement tab as it buys them, and its subcontracted works for the Subcontractors tab. What the
+		plan does not list yet of an item under a milestone, on either tab, is added under the milestone, so the plan holds
+		at least the budget's quantity; rows typed, or moved under an activity, are kept."""
+		self.flags.budget_works = {}
+		budget = _project_budget(self.project)
+		if not budget:
+			return
+		by_task = {row.phase: row.phase_name for row in self.phases if row.phase}
+		names = {row.phase_name for row in self.phases}
+
+		def place(line):
+			return by_task.get(line.phase) or (line.stage if line.stage in names else None)
+
+		lines = _budget_lines(budget.name)
+		self.flags.budget_works = _budget_works(lines, place)
+		listed, on_tab = defaultdict(float), defaultdict(float)
+		for table in ITEM_TABLES:
+			for row in self.get(table):
+				listed[(row.phase_name, row.item_code)] += flt(row.qty)
+				on_tab[(table, row.phase_name, row.item_code)] += flt(row.qty)
+		wanted = defaultdict(dict)
+		currency = frappe.get_cached_value("Company", budget.company, "default_currency")
+		for table, rows in _budget_goods(lines, currency, place).items():
+			for key, row in rows.items():
+				wanted[key][table] = row
+		added = 0
+		for (milestone, item), tabs in wanted.items():
+			missing = sum(row["qty"] for row in tabs.values()) - listed[(milestone, item)]
+			for table, row in tabs.items():
+				more = min(row["qty"] - on_tab[(table, milestone, item)], missing)
+				if more <= 1e-6:
+					continue
+				missing -= more
+				alone = next((r for r in self.get(table) if r.phase_name == milestone and r.item_code == item and not r.activity), None)
+				if alone:
+					alone.qty = flt(alone.qty) + more
+				else:
+					self.append(table, {**row, "qty": more})
+				added += 1
+		if added:
+			frappe.msgprint(_("{0} item line(s) taken from budget {1}.").format(added, budget.name), alert=True)
+
 	def validate_items(self):
 		"""The items each activity needs, bought locally or imported, each on its own tab: under an activity of the
 		schedule, or its milestone alone; needed on site when the activity starts unless a date is given, and so to be
@@ -229,34 +276,37 @@ class ProjectActivityPlan(Document):
 				row.order_by = add_days(row.required_by, -cint(row.lead_time_days)) if row.required_by else None
 
 	def set_subcontracts(self):
-		"""A row for each activity the schedule gives a subcontractor, keeping what was planned for it: who is proposed,
-		how long they take to bring in, and so when to engage them, and when its RFQ was drafted."""
+		"""A row for each activity the schedule gives a subcontractor, and for each subcontracted work the project's budget
+		gives a milestone of this plan that is none of those activities, starting with the milestone; each keeps what was
+		planned for it: who is proposed (else whom the budget names), how long they take to bring in, and so when to
+		engage them, and when its RFQ was drafted. Once the plan goes for approval, the budget's works stay as they were."""
 		held = {}
 		for row in self.subcontracts:
-			held[(row.phase_name, row.activity)] = row
+			held[(row.phase_name, _plain_name(row.activity))] = row
 			if row.task:
 				held[row.task] = row
-		rows = []
+		works = self.flags.budget_works
+		rows, taken = [], set()
 		for activity in sorted(self.activities, key=lambda r: r.idx or 0):
 			if activity.responsibility != SUBCONTRACTED or cint(activity.is_summary) or activity.row_type == "Heading":
 				continue
-			before = (activity.task and held.get(activity.task)) or held.get((activity.phase_name, activity.subject)) or frappe._dict()
-			rows.append(
-				{
-					"phase_name": activity.phase_name,
-					"activity": activity.subject,
-					"task": activity.task,
-					"start_date": activity.start_date,
-					"scope": before.get("scope") or activity.subject,
-					"subcontractor": before.get("subcontractor"),
-					"subcontractor_name": before.get("subcontractor_name"),
-					"lead_time_days": before.get("lead_time_days"),
-					"engage_by": add_days(activity.start_date, -cint(before.get("lead_time_days"))) if activity.start_date else None,
-					"drafted_on": before.get("drafted_on"),
-					"remarks": before.get("remarks"),
-				}
-			)
+			key = (activity.phase_name, _plain_name(activity.subject))
+			taken.add(key)
+			before = (activity.task and held.get(activity.task)) or held.get(key) or frappe._dict()
+			rows.append(_subcontract_row(before, (works or {}).get(key) or {}, activity.phase_name, activity.subject, activity.task, activity.start_date))
+		if works is None:
+			works = {key: row for key, row in held.items() if isinstance(key, tuple)}
+		starts = {row.phase_name: row.planned_start for row in self.phases}
+		new = 0
+		for key, work in works.items():
+			if key in taken or work.get("phase_name") not in starts:
+				continue
+			before = held.get(key) or frappe._dict()
+			new += 0 if before else 1
+			rows.append(_subcontract_row(before, work, work.get("phase_name"), work.get("activity"), None, starts[work.get("phase_name")]))
 		self.set("subcontracts", rows)
+		if new:
+			frappe.msgprint(_("{0} subcontracted work(s) taken from the budget.").format(new), alert=True)
 
 	def set_summary(self):
 		self.plan_start = min(getdate(r.planned_start) for r in self.phases)
@@ -421,6 +471,30 @@ class ProjectActivityPlan(Document):
 		self.db_set("is_current", 0)
 		if frappe.db.get_value("Project", self.project, "muhick_activity_plan") == self.name:
 			frappe.db.set_value("Project", self.project, "muhick_activity_plan", None)
+
+
+def _subcontract_row(before, work, milestone, activity, task, start) -> dict:
+	"""A Subcontractors row: what was planned for it (before), else what the budget gives (work)."""
+	subcontractor = before.get("subcontractor") or work.get("subcontractor")
+	name = before.get("subcontractor_name") if subcontractor == before.get("subcontractor") else None
+	lead = cint(before.get("lead_time_days")) or cint(work.get("lead_time_days")) or None
+	return {
+		"phase_name": milestone,
+		"activity": activity,
+		"task": task,
+		"start_date": start,
+		"scope": before.get("scope") or work.get("scope") or activity,
+		"subcontractor": subcontractor,
+		"subcontractor_name": name or (frappe.get_cached_value("Supplier", subcontractor, "supplier_name") if subcontractor else None),
+		"lead_time_days": lead,
+		"engage_by": add_days(start, -cint(lead)) if start else None,
+		"drafted_on": before.get("drafted_on"),
+		"remarks": before.get("remarks"),
+	}
+
+
+def _plain_name(text) -> str:
+	return " ".join((text or "").split()).lower()
 
 
 def save_task(task, start, end):
@@ -720,14 +794,14 @@ def _schedule_date(value):
 # ------------------------------------------------------------------ loading a schedule into a plan
 @frappe.whitelist()
 def load_phases(project: str, project_template: str | None = None) -> dict:
-	"""A schedule for a new plan: from a Project Template, or from the project's own tasks (for example those ERPNext
-	created from the project's template), or else from the stages in the project's BOQ, with the items each stage needs,
-	or in its budget."""
+	"""A schedule for a new plan: from a Project Template when one is picked, else from the project's budget, a milestone
+	for each of its stages with the goods each buys. A project whose budget names no stage yet takes its own tasks (for
+	example those ERPNext created from the project's template), else the stages in its BOQ. source: where it came from."""
 	frappe.has_permission("Project Activity Plan", "create", throw=True)
 	frappe.get_doc("Project", project).check_permission("read")
 	if project_template:
 		return _from_template(project, project_template)
-	for source in (_from_project, _from_boq, _from_budget):
+	for source in (_from_budget, _from_project, _from_boq):
 		loaded = source(project)
 		if loaded["phases"]:
 			break
@@ -782,10 +856,13 @@ def _from_template(project, template):
 		)
 	activities = _outline(rows, {t.name: [d.task for d in t.depends_on] for t in tasks})
 	_fit_phases(phases, activities)
-	return {"phases": phases, "activities": activities}
+	return {"phases": phases, "activities": activities, "source": _("Project Template {0}").format(template)}
 
 
-def _from_project(project):
+def _from_project(project, stages=None):
+	"""The schedule as the project's own tasks have it: its milestones, the top-level group tasks, with all under them.
+	stages: the milestones to have instead, in their order, each the project's task of that milestone with all under it
+	where it has one, else a new one."""
 	tasks = frappe.get_all(
 		"Task",
 		filters={"project": project, "status": ("!=", "Cancelled")},
@@ -793,29 +870,57 @@ def _from_project(project):
 		order_by="exp_start_date asc, lft asc",
 	)
 	tasks = [t for t in tasks if t.parent_task or t.is_group]
+	if stages is not None:
+		tasks = _of_stages(tasks, stages)
 	phases, rows = [], []
 	for t in tasks:
 		top = not t.parent_task
+		task = None if t.new else t.name
 		name = ensure_milestone(t.type or t.subject) if top else t.subject
 		if top:
 			phases.append(
 				{
-					"phase": t.name, "phase_name": name, "planned_start": _date(t.exp_start_date), "planned_end": _date(t.exp_end_date),
+					"phase": task, "phase_name": name, "planned_start": _date(t.exp_start_date), "planned_end": _date(t.exp_end_date),
 					"weight": t.task_weight, "description": strip_html(t.description or ""),
 				}
 			)
 		rows.append(
 			{
-				"name": t.name, "parent": t.parent_task, "task": t.name, "subject": name, "start_date": _date(t.exp_start_date),
+				"name": t.name, "parent": t.parent_task, "task": task, "subject": name, "start_date": _date(t.exp_start_date),
 				"end_date": _date(t.exp_end_date), "task_weight": None if top else t.task_weight,
 			}
 		)
 	depends = {}
-	for d in frappe.get_all("Task Depends On", filters={"parent": ("in", [t.name for t in tasks] or [""])}, fields=["parent", "task"]):
+	known = [t.name for t in tasks if not t.new]
+	for d in frappe.get_all("Task Depends On", filters={"parent": ("in", known or [""])}, fields=["parent", "task"]):
 		depends.setdefault(d.parent, []).append(d.task)
 	activities = _outline(rows, depends)
 	_fit_phases(phases, activities)
-	return {"phases": phases, "activities": activities}
+	return {"phases": phases, "activities": activities, "source": _("the project's tasks")}
+
+
+def _of_stages(tasks, stages) -> list:
+	"""The tasks for the given milestones, in their order: for each, the project's milestone task of that name and all
+	under it, or a new milestone where the project has none. Its other milestones are left out."""
+	milestones, under = {}, defaultdict(list)
+	for t in tasks:
+		if t.parent_task:
+			under[t.parent_task].append(t)
+		else:
+			milestones.setdefault(t.type or t.subject, t)
+	chosen, below = [], []
+
+	def take(name):
+		for t in under.get(name, []):
+			below.append(t)
+			take(t.name)
+
+	for stage in stages:
+		t = milestones.get(stage)
+		if t:
+			take(t.name)
+		chosen.append(t or frappe._dict(name=f"new:{stage}", new=1, subject=stage, type=stage, is_group=1))
+	return chosen + below
 
 
 def _from_boq(project):
@@ -837,24 +942,99 @@ def _from_boq(project):
 	activities = [{"row_id": i, "outline_level": 0, "subject": stage} for i, stage in enumerate(stages, 1)]
 	_fit_phases(phases, activities)
 	items = [{"phase_name": stage, "item_code": item, "qty": qty} for (stage, item), qty in needs.items()]
-	return {"phases": phases, "activities": activities, "items": items}
+	return {"phases": phases, "activities": activities, "items": items, "source": _("BOQ {0}").format(boq)}
 
 
 def _from_budget(project):
-	"""One milestone per stage in the project's budget, in the order its lines have them."""
-	budget = frappe.db.get_value("Project Budget", {"project": project, "docstatus": ("<", 2)}, "name")
-	stages = dict.fromkeys(
-		frappe.get_all(
-			"Project Budget Line",
-			filters={"parent": budget or "", "parenttype": "Project Budget", "stage": ("is", "set")},
-			pluck="stage",
-			order_by="idx asc",
-		)
+	"""A milestone for each stage the project's budget names, in the order its tabs and their lines first name them, with
+	the project's task of that milestone and all under it where it has one; and the goods each stage buys, on the Local
+	or the Import Procurement tab as the budget buys them."""
+	budget = _project_budget(project)
+	lines = _budget_lines(budget.name) if budget else []
+	stages = list(dict.fromkeys(line.stage for line in lines))
+	if not stages:
+		return {"phases": [], "activities": []}
+	loaded = _from_project(project, stages)
+	currency = frappe.get_cached_value("Company", budget.company, "default_currency")
+	for table, rows in _budget_goods(lines, currency, lambda line: line.stage).items():
+		loaded[table] = sorted(rows.values(), key=lambda row: stages.index(row["phase_name"]))
+	loaded["source"] = _("budget {0}").format(budget.name)
+	return loaded
+
+
+def _project_budget(project):
+	"""The project's budget: the approved one, else the draft."""
+	return frappe.db.get_value(
+		"Project Budget", {"project": project, "docstatus": ("<", 2)}, ["name", "company"], as_dict=True, order_by="docstatus desc, creation desc"
 	)
-	phases = [{"phase_name": stage} for stage in stages]
-	activities = [{"row_id": i, "outline_level": 0, "subject": stage} for i, stage in enumerate(stages, 1)]
-	_fit_phases(phases, activities)
-	return {"phases": phases, "activities": activities}
+
+
+def _budget_lines(budget) -> list:
+	"""A budget's lines that name a stage, in the order of its tabs and their lines."""
+	tables = [*estimate.ESTIMATE_TABLES, "tax_lines"]
+	lines = frappe.get_all(
+		"Project Budget Line",
+		filters={"parent": budget, "parenttype": "Project Budget", "parentfield": ("in", tables), "stage": ("is", "set")},
+		fields=[
+			"parentfield", "idx", "stage", "phase", "item_code", "description", "qty", "people", "uom", "contract_percent", "currency",
+			"procurement_type", "supplier", "cost_code", "required_by_date", "lead_time_days",
+		],
+	)
+	lines.sort(key=lambda line: (tables.index(line.parentfield), line.idx))
+	return lines
+
+
+def _budget_works(lines, place) -> dict:
+	"""{(milestone, name): work} for the subcontracted works of a budget's lines, those under a cost code of the Subcontract
+	category, in the milestone place(line) gives (none: left out): named by the first line of the description, with the
+	supplier a line names as the proposed subcontractor and the longest lead time a line gives."""
+	codes = set(frappe.get_all("Cost Code", filters={"cost_category": "Subcontract"}, pluck="name"))
+	works = {}
+	for line in lines:
+		milestone = place(line)
+		if not milestone or line.cost_code not in codes:
+			continue
+		scope = strip_html(line.description or "").strip()
+		name = (scope.splitlines() or [""])[0].strip()[:140] or _("Subcontracted Works")
+		work = works.setdefault(
+			(milestone, _plain_name(name)), {"phase_name": milestone, "activity": name, "scope": scope or name, "subcontractor": None, "lead_time_days": 0}
+		)
+		work["subcontractor"] = work["subcontractor"] or line.supplier
+		work["lead_time_days"] = max(work["lead_time_days"], cint(line.lead_time_days))
+	return works
+
+
+def _budget_goods(lines, currency, place) -> dict:
+	"""{tab: {(milestone, item): row}} for the goods a budget's lines buy, in the milestone place(line) gives (none: left
+	out): imported when the budget buys them abroad, in the item's stock unit, needed on site by the first date a line
+	gives (else when the milestone starts) and ordered the longest lead time a line gives ahead, else the item's own.
+	What comes from stock, or is no purchase, is left out."""
+	tabs = {table: {} for table in ITEM_TABLES}
+	for line in lines:
+		milestone = place(line)
+		if not milestone or line.parentfield not in estimate.GOODS_TABLES or not line.item_code or line.procurement_type in ("From Stock", "Not Applicable"):
+			continue
+		qty = budget_engine.in_stock_unit(line.item_code, calc.budget_line_quantity(line.qty, line.people, line.contract_percent), line.uom)
+		if qty <= 0:
+			continue
+		table = "import_items" if estimate.is_imported(line, currency) else "items"
+		row = tabs[table].get((milestone, line.item_code))
+		if not row:
+			item = frappe.get_cached_value("Item", line.item_code, ["item_name", "stock_uom", "lead_time_days"], as_dict=True) or frappe._dict()
+			row = tabs[table][(milestone, line.item_code)] = {
+				"phase_name": milestone, "item_code": line.item_code, "item_name": item.item_name, "uom": item.stock_uom, "qty": 0,
+				"required_by": None, "lead_time_days": 0, "own_lead_time": cint(item.lead_time_days),
+			}
+		row["qty"] += qty
+		if line.required_by_date and (not row["required_by"] or getdate(line.required_by_date) < getdate(row["required_by"])):
+			row["required_by"] = getdate(line.required_by_date)
+		row["lead_time_days"] = max(row["lead_time_days"], cint(line.lead_time_days))
+	for rows in tabs.values():
+		for row in rows.values():
+			row["follows_schedule"] = 0 if row["required_by"] else 1
+			own = row.pop("own_lead_time")
+			row["lead_time_days"] = row["lead_time_days"] or own or None
+	return tabs
 
 
 def _fit_phases(phases, activities):
