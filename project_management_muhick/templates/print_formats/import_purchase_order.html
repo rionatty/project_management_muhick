@@ -1,0 +1,136 @@
+{#- The order a supplier abroad receives, laid out as the business's own import purchase order: to whom, with the order's
+    number and date beside it; what at what price in the order's currency, the sub-total, each charge such as the freight
+    to the port, and the total at the order's incoterm and named place; the amount in words, the payment terms (its
+    payment schedule, else its payment terms type) and the delivery terms; who prepared, checked and approved it; and the
+    notes from the order's terms and conditions. -#}
+{%- from "templates/print_formats/standard_macros.html" import add_header with context -%}
+{%- macro amount(value) -%}{{ frappe.utils.fmt_money(value or 0) }}{%- endmacro -%}
+{%- macro number(value) -%}{{ ("%.3f" | format(value or 0)).rstrip("0").rstrip(".") }}{%- endmacro -%}
+{%- macro payment_terms() -%}
+	{%- set terms = namespace(text="") -%}
+	{%- for row in doc.payment_schedule or [] if row.description or row.payment_term -%}
+		{%- set text = row.description or row.payment_term -%}
+		{%- set share = number(row.invoice_portion) ~ "%" -%}
+		{%- set terms.text = terms.text ~ ("" if loop.first else " " ~ _("and") ~ " ") ~ (text if not row.invoice_portion or text.startswith(share) else share ~ " " ~ text) -%}
+	{%- endfor -%}
+	{%- if terms.text -%}{{ terms.text }}
+	{%- elif doc.muhick_payment_type == "Advance" -%}{{ _("Advance") }}{% if doc.muhick_advance_percent %} ({{ number(doc.muhick_advance_percent) }}%){% endif %}
+	{%- elif doc.muhick_payment_type == "Credit" -%}{{ _("Credit") }}{% if doc.muhick_credit_days %} ({{ _("{0} days").format(doc.muhick_credit_days) }}){% endif %}
+	{%- elif doc.muhick_payment_type -%}{{ _(doc.muhick_payment_type) }}
+	{%- else -%}{{ doc.payment_terms_template or "" }}
+	{%- endif -%}
+{%- endmacro -%}
+{%- macro signature(role, user) -%}
+<td>
+	<div><b>{{ role }}:</b> <span class="signer">{{ (frappe.get_fullname(user) | upper) if user else "" }}</span></div>
+	<div class="sign-line"></div>
+</td>
+{%- endmacro -%}
+{%- set phone = doc.contact_mobile or doc.contact_phone or (frappe.db.get_value("Supplier", doc.supplier, "mobile_no") if doc.supplier else None) -%}
+{%- set symbol = (frappe.db.get_value("Currency", doc.currency, "symbol") if doc.currency else None) or doc.currency or "" -%}
+{%- set delivered_at = [doc.incoterm or "", doc.named_place or ""] | select | join(" ") -%}
+{#- who checked and approved it: its own approvals, else its requisition's -#}
+{%- set steps = frappe.get_all("Approval Turnaround Log", filters={"reference_doctype": doc.doctype, "reference_name": doc.name, "is_open": 0}, fields=["actioned_by"], order_by="entered_on asc") if doc.name else [] -%}
+{%- if not steps and doc.muhick_procurement_requisition -%}
+{%- set steps = frappe.get_all("Approval Turnaround Log", filters={"reference_doctype": "Procurement Requisition", "reference_name": doc.muhick_procurement_requisition, "is_open": 0}, fields=["actioned_by"], order_by="entered_on asc") -%}
+{%- endif -%}
+{%- set approved = doc.docstatus == 1 and steps | length > 0 -%}
+
+<style>
+	.muhick-import-po { font-size: 12px; }
+	.muhick-import-po h2 { margin: 4px 0 12px; text-align: center; font-size: 15px; font-weight: bold; letter-spacing: 1px; }
+	.muhick-import-po table { width: 100%; border-collapse: collapse; }
+	.muhick-import-po table.to td { border: 1px solid #333; padding: 2px 6px; vertical-align: top; }
+	.muhick-import-po table.to td.label { font-weight: bold; white-space: nowrap; width: 17%; }
+	.muhick-import-po table.to td.ref { width: 13%; }
+	.muhick-import-po table.to td.ref-value { width: 22%; text-align: center; }
+	.muhick-import-po table.to td.blank { border: none; }
+	.muhick-import-po p.ask { margin: 14px 0 4px; font-style: italic; text-decoration: underline; }
+	.muhick-import-po table.lines th, .muhick-import-po table.lines td { border: 1px solid #333; padding: 2px 6px; vertical-align: top; }
+	.muhick-import-po table.lines th { font-weight: bold; }
+	.muhick-import-po .num { text-align: right; white-space: nowrap; }
+	.muhick-import-po .centre { text-align: center; }
+	.muhick-import-po tr.total td { font-weight: bold; text-transform: uppercase; }
+	.muhick-import-po table.terms { margin-top: 14px; width: 80%; }
+	.muhick-import-po table.terms td { padding: 2px 6px 2px 0; vertical-align: top; }
+	.muhick-import-po table.terms td.label { width: 22%; font-weight: bold; white-space: nowrap; }
+	.muhick-import-po table.terms td.value { border-bottom: 1px solid #333; }
+	.muhick-import-po table.signatures { margin-top: 20px; page-break-inside: avoid; }
+	.muhick-import-po table.signatures td { width: 33%; padding-right: 14px; vertical-align: top; font-size: 11px; }
+	.muhick-import-po .signer { font-weight: bold; }
+	.muhick-import-po .sign-line { border-bottom: 1px solid #333; height: 34px; margin-bottom: 4px; }
+	.muhick-import-po .notes { margin-top: 18px; font-size: 11px; page-break-inside: avoid; }
+	.muhick-import-po .notes b { text-decoration: underline; }
+</style>
+
+<div class="muhick-import-po">
+	{{ add_header(1, 1, doc, letter_head, no_letterhead, footer, print_settings, "<span></span>") }}
+	<h2>{{ _("PURCHASE ORDER") }}</h2>
+
+	<table class="to">
+		<tr>
+			<td class="label">{{ _("TO") }}:</td><td><b>{{ doc.supplier_name or doc.supplier }}</b></td>
+			<td class="label ref">{{ _("P.O No") }}:</td><td class="ref-value">{{ doc.name }}</td>
+		</tr>
+		<tr>
+			<td class="label">{{ _("ADDRESS") }}:</td><td>{{ doc.address_display or "" }}</td>
+			<td class="label ref">{{ _("DATE") }}:</td><td class="ref-value">{{ frappe.utils.format_date(doc.transaction_date) if doc.transaction_date else "" }}</td>
+		</tr>
+		<tr><td class="label">{{ _("TEL No") }}:</td><td>{{ phone or "" }}</td><td class="blank"></td><td class="blank"></td></tr>
+		<tr><td class="label">{{ _("CONTACT PERSON") }}:</td><td>{{ doc.contact_display or "" }}</td><td class="blank"></td><td class="blank"></td></tr>
+	</table>
+
+	<p class="ask">{{ _("Please supply to us the following materials:") }}</p>
+	<table class="lines">
+		<thead>
+			<tr>
+				<th style="width: 7%">{{ _("No.") }}</th>
+				<th>{{ _("Descriptions") }}</th>
+				<th class="centre" style="width: 9%">{{ _("Qty") }}</th>
+				<th class="centre" style="width: 8%">{{ _("Unit") }}</th>
+				<th class="num" style="width: 15%">{{ _("Unit Rate ({0})").format(doc.currency) }}</th>
+				<th class="num" style="width: 16%">{{ _("Amount ({0})").format(doc.currency) }}</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for item in doc.items %}
+			<tr>
+				<td class="centre">{{ loop.index }}</td>
+				<td>{{ item.description or item.item_name }}</td>
+				<td class="centre">{{ number(item.qty) }}</td>
+				<td class="centre">{{ item.uom or "" }}</td>
+				<td class="num">{{ amount(item.net_rate) }}</td>
+				<td class="num">{{ amount(item.net_amount) }}</td>
+			</tr>
+			{% endfor %}
+			<tr><td colspan="5" class="num">{{ _("Sub-Total") }}</td><td class="num">{{ amount(doc.net_total) }}</td></tr>
+			{% for tax in doc.taxes if tax.tax_amount %}
+			<tr><td colspan="5" class="num">{{ tax.description }}</td><td class="num">{{ amount(tax.tax_amount) }}</td></tr>
+			{% endfor %}
+			{% if doc.rounding_adjustment %}
+			<tr><td colspan="5" class="num">{{ _("Rounding Adjustment") }}</td><td class="num">{{ amount(doc.rounding_adjustment) }}</td></tr>
+			{% endif %}
+			<tr class="total">
+				<td colspan="4">{{ _("TOTAL AMOUNT") }}{% if delivered_at %} {{ delivered_at }}{% endif %}</td>
+				<td class="centre">{{ symbol }}</td>
+				<td class="num">{{ amount(doc.rounded_total or doc.grand_total) }}</td>
+			</tr>
+		</tbody>
+	</table>
+
+	<table class="terms">
+		<tr><td class="label">{{ _("Amount in words") }}:</td><td class="value">{{ doc.in_words or "" }}</td></tr>
+		<tr><td class="label">{{ _("Payment Terms") }}:</td><td class="value">{{ payment_terms() }}</td></tr>
+		<tr><td class="label">{{ _("Delivery Terms") }}:</td><td class="value">{{ doc.muhick_delivery_period or "" }}</td></tr>
+	</table>
+
+	<table class="signatures">
+		<tr>
+			{{ signature(_("Prepared by"), doc.owner) }}
+			{{ signature(_("Checked by"), steps[-2].actioned_by if approved and steps | length > 1 else None) }}
+			{{ signature(_("Approved by"), steps[-1].actioned_by if approved else None) }}
+		</tr>
+	</table>
+
+	{% if doc.terms %}<div class="notes"><b>{{ _("NOTE") }}:</b>{{ doc.terms }}</div>{% endif %}
+</div>

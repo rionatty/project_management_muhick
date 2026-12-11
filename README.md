@@ -544,8 +544,12 @@ and certificates, retention, payments and the controls around them.
 - On the 10th of each month Finance hears what withholding tax and net VAT are due to URA by the 15th.
 - Muhick LPO, Muhick RFQ and Muhick Variation Order are their documents' default prints. The LPO is laid out as the
   business's own: the supplier, the lines before VAT, sub-total, VAT and total, the amount in words with the payment
-  terms directly under it, the delivery terms (and incoterm on an import), who prepared, checked and approved it, and
-  the notes from the order's terms and conditions. The RFQ is addressed to the supplier it is sent to, with rate and
+  terms directly under it, the delivery terms, who prepared, checked and approved it, and the notes from the order's
+  terms and conditions. An import order (procurement type International) prints as the business's import purchase
+  order instead, also by name as Muhick Import PO: the supplier boxed with the order's number and date, the lines in
+  the order's currency, the sub-total, each charge such as the freight to the port, and the total at the order's
+  incoterm and named place with the currency's sign; then the amount in words, the payment terms (the payment schedule
+  as described, else the payment terms type), the delivery terms, the three signatures and the notes. The RFQ is addressed to the supplier it is sent to, with rate and
   amount left blank and room for its terms, signature and stamp. The Variation Order gives the change in contract value
   and the contract value before and after, for the company and the client to sign.
 - An "Approval Form" print format for each of the 23 documents that are submitted: the document,
