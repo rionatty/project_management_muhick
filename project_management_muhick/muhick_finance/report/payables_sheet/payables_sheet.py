@@ -114,11 +114,11 @@ def _orders(filters, currency) -> list:
 		schedules[row.parent].append(row)
 	requisitions = {order.muhick_procurement_requisition for order in orders if order.muhick_procurement_requisition}
 	terms = {
-		row.name: row
+		(row.parent, row.supplier): row
 		for row in frappe.get_all(
-			"Procurement Requisition",
-			filters={"name": ("in", list(requisitions) or [""])},
-			fields=["name", "payment_terms_type", "advance_percent", "credit_days"],
+			"Procurement Requisition Supplier",
+			filters={"parenttype": "Procurement Requisition", "parent": ("in", list(requisitions) or [""])},
+			fields=["parent", "supplier", "payment_terms_type", "advance_percent", "credit_days"],
 		)
 	}
 	rows = []
@@ -128,11 +128,11 @@ def _orders(filters, currency) -> list:
 		if not_invoiced < 0.01:
 			continue
 		advance = _in_company_currency(currency, order.party_account_currency, order.advance_paid, order.conversion_rate)
-		# the order's own terms, its supplier's on the requisition, else the requisition's
+		# the order's own terms, else its supplier's on the requisition
 		requisition = (
 			frappe._dict(payment_terms_type=order.muhick_payment_type, advance_percent=order.muhick_advance_percent, credit_days=order.muhick_credit_days)
 			if order.muhick_payment_type
-			else terms.get(order.muhick_procurement_requisition)
+			else terms.get((order.muhick_procurement_requisition, order.supplier))
 		)
 		rows.append(
 			frappe._dict(
@@ -155,7 +155,7 @@ def _orders(filters, currency) -> list:
 
 
 def _order_due(order, requisition, received, schedule, advance):
-	"""When an order is to be paid, by its requisition's terms: on credit, the credit days after the goods come, or are due
+	"""When an order is to be paid, by its payment terms: on credit, the credit days after the goods come, or are due
 	to; on delivery, when they come; an advance at once, until it is paid. Otherwise by the order's payment schedule, or
 	when the goods are needed."""
 	arrives = received or order.get("muhick_estimated_arrival") or order.schedule_date or order.transaction_date

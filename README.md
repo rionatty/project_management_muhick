@@ -224,13 +224,13 @@ and certificates, retention, payments and the controls around them.
   requests, and Get Items From > Supplier Quotation adds quotations. It takes only lines chosen on an approved
   Supplier Evaluation, with what their suppliers quoted beyond the request, and the reasons fill its Basis of
   Supplier Selection. Each line keeps its source, its currency and, where it has one, its material
-  request; a quotation's line goes on one open requisition only. Its payment terms and mode of payment are the defaults:
-  Suppliers and Payment Terms has a row per supplier (its lines, amount and terms), which follows the defaults until
-  given terms of its own. The delivery location is picked from Locations; an import names its incoterm and place, and
-  a delivery date sets when the orders require the goods. It prints on the business's requisition form with each
-  supplier's terms. It shows each line against what was requested and budgeted. Create > Purchase Order raises one
-  order per supplier, carrying its supplier's terms and numbered in the site's own series, LOC, or IMP for an import,
-  so the numbering goes on from the orders already raised. An order with no approved requisition cannot go for approval (Muhick Settings can relax this).
+  request; a quotation's line goes on one open requisition only. Suppliers and Payment Terms has a row per supplier
+  (its lines and amount) where its payment terms and mode of payment are given; each supplier needs its terms before
+  the requisition goes for approval. It prints on the business's requisition form with each supplier's terms, every
+  line ticked by its supplier's way of paying. It shows each line against what was requested and budgeted.
+  Create > Purchase Order raises one order per supplier, carrying its supplier's terms and the delivery it quoted (the
+  longest lead time, and its quotation's incoterm and named place; where to deliver is given on the order), numbered
+  in the site's own series, LOC, or IMP for an import, so the numbering goes on from the orders already raised. An order with no approved requisition cannot go for approval (Muhick Settings can relax this).
   Create > Cost Control Sheet opens the budget revision already filled with the project, items, cost codes
   and shortfall; approving the sheet raises the budget, and the requisition then passes its check.
 - An approved order is emailed to the supplier with the order attached. With no address on the order's

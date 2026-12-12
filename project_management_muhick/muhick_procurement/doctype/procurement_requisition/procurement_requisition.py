@@ -32,17 +32,13 @@ BEING_PREPARED = (None, "", "Draft", "Rejected")
 RISKS = ("Low", "Medium", "High")
 
 
-def _terms_key(terms) -> tuple:
-	"""What payment terms come to, to tell a supplier's own terms from the defaults."""
-	return (terms.get("payment_terms_type"), flt(terms.get("advance_percent")), cint(terms.get("credit_days")), terms.get("mode_of_payment"))
-
-
 class ProcurementRequisition(Document):
 	def validate(self):
 		quotations = self.set_lines()
 		self.administration_purchase = administration_purchase(self.items)
 		self.set_item_values()
 		self.set_supplier_terms()
+		self.check_supplier_terms()
 		self.set_budget_status()
 		self.set_route()
 		self.status = draft_status(self)
@@ -51,11 +47,8 @@ class ProcurementRequisition(Document):
 		self.warn_about_suppliers(quotations)
 
 	def set_supplier_terms(self):
-		"""A row per supplier with what it is to be paid and its payment terms. A supplier takes the default terms until
-		given terms of its own, and follows the defaults when they change."""
-		before = self.get_doc_before_save()
-		old_default = _terms_key(before) if before else None
-		kept = {row.supplier: row for row in self.get("supplier_terms") or [] if row.payment_terms_type}
+		"""A row per supplier with what it is to be paid, and its payment terms and mode of payment as given on its row."""
+		kept = {row.supplier: row for row in self.get("supplier_terms") or []}
 		totals, lines, names = defaultdict(float), defaultdict(int), {}
 		for row in self.items:
 			if row.supplier:
@@ -64,33 +57,33 @@ class ProcurementRequisition(Document):
 				names[row.supplier] = row.supplier_name
 		rows = []
 		for supplier, amount in totals.items():
-			own = kept.get(supplier)
-			terms = own if own and _terms_key(own) != old_default else self
+			own = kept.get(supplier) or frappe._dict()
 			rows.append(
 				{
 					"supplier": supplier,
 					"supplier_name": names[supplier],
 					"lines": lines[supplier],
 					"amount": amount,
-					"payment_terms_type": terms.payment_terms_type,
-					"advance_percent": terms.advance_percent,
-					"credit_days": terms.credit_days,
-					"mode_of_payment": terms.mode_of_payment or self.mode_of_payment,
+					"payment_terms_type": own.get("payment_terms_type"),
+					"advance_percent": own.get("advance_percent"),
+					"credit_days": own.get("credit_days"),
+					"mode_of_payment": own.get("mode_of_payment"),
 				}
 			)
 		self.set("supplier_terms", rows)
 
+	def check_supplier_terms(self):
+		"""Each supplier's payment terms are given before the requisition goes for approval."""
+		missing = [row.supplier_name or row.supplier for row in self.get("supplier_terms") or [] if not row.payment_terms_type]
+		if missing and leaving_draft(self):
+			frappe.throw(_("Give the payment terms of {0} under Suppliers and Payment Terms.").format(", ".join(missing)))
+
 	def terms_of(self, supplier) -> frappe._dict:
-		"""A supplier's payment terms: its own row's, else the defaults."""
-		row = next((r for r in self.get("supplier_terms") or [] if r.supplier == supplier and r.payment_terms_type), None)
-		if row:
-			return frappe._dict(
-				payment_terms_type=row.payment_terms_type, advance_percent=row.advance_percent, credit_days=row.credit_days,
-				mode_of_payment=row.mode_of_payment or self.mode_of_payment,
-			)
+		"""A supplier's payment terms and mode of payment, from its row."""
+		row = next((r for r in self.get("supplier_terms") or [] if r.supplier == supplier), None) or frappe._dict()
 		return frappe._dict(
-			payment_terms_type=self.payment_terms_type, advance_percent=self.advance_percent, credit_days=self.credit_days,
-			mode_of_payment=self.mode_of_payment,
+			payment_terms_type=row.get("payment_terms_type"), advance_percent=row.get("advance_percent"),
+			credit_days=row.get("credit_days"), mode_of_payment=row.get("mode_of_payment"),
 		)
 
 	def set_lines(self) -> dict:
@@ -231,7 +224,7 @@ class ProcurementRequisition(Document):
 				(settings.high_risk_single_quotation and cint(self.quotations_compared) < 2, _("single quotation")),
 				(
 					settings.high_risk_advance_payment
-					and "Advance" in {self.payment_terms_type, *(row.payment_terms_type for row in self.get("supplier_terms") or [])},
+					and "Advance" in {row.payment_terms_type for row in self.get("supplier_terms") or []},
 					_("advance payment"),
 				),
 				(settings.high_risk_international and self.procurement_type == "International", _("international procurement")),
@@ -477,12 +470,10 @@ def _quotation_lines(names, requisition=None, only=None) -> tuple[list, dict]:
 		s.name: s.country for s in frappe.get_all("Supplier", filters={"name": ("in", [q.supplier for q in quotations])}, fields=["name", "country"])
 	}
 	projects = {line["project"] or None for line in lines}
-	lead_time = max((cint(item.lead_time_days) for q in quotations for item in q.items), default=0)
 	return lines, {
 		"company": company,
 		"project": projects.pop() if len(projects) == 1 else None,
 		"procurement_type": "International" if any(_is_abroad(q, countries, home_country, home_currency) for q in quotations) else "Local",
-		"delivery_period": _("{0} days").format(lead_time) if lead_time else None,
 		"evaluation_summary": _reasons_chosen({line["supplier_quotation"] for line in lines}),
 	}
 
@@ -641,11 +632,36 @@ def open_quotations(doctype, txt, searchfield, start, page_len, filters, as_dict
 	return rows
 
 
+def _quoted_delivery(rows) -> frappe._dict:
+	"""The delivery a supplier quoted for its lines: the longest lead time, and its quotation's incoterm and named place."""
+	lines = [row.supplier_quotation_item for row in rows if row.supplier_quotation_item]
+	quotations = sorted({row.supplier_quotation for row in rows if row.supplier_quotation})
+	days = frappe.get_all("Supplier Quotation Item", filters={"name": ("in", lines)}, pluck="lead_time_days") if lines else []
+	lead_time = max((cint(day) for day in days), default=0)
+	places = (
+		frappe.get_all(
+			"Supplier Quotation",
+			filters={"name": ("in", quotations), "incoterm": ("is", "set")},
+			fields=["incoterm", "named_place"],
+			order_by="name asc",
+		)
+		if quotations
+		else []
+	)
+	place = places[0] if places else frappe._dict()
+	return frappe._dict(
+		delivery_period=_("{0} days").format(lead_time) if lead_time else None,
+		incoterm=place.get("incoterm"),
+		named_place=place.get("named_place"),
+	)
+
+
 def _make_order(requisition, rows) -> str:
 	today = getdate(nowdate())
 	projects = {row.project for row in rows}
 	order = frappe.new_doc("Purchase Order")
 	terms = requisition.terms_of(rows[0].supplier)
+	quoted = _quoted_delivery(rows)
 	order.update(
 		{
 			# numbered on in the business's own series of local or imported purchases
@@ -661,16 +677,14 @@ def _make_order(requisition, rows) -> str:
 			"muhick_advance_percent": terms.advance_percent,
 			"muhick_credit_days": terms.credit_days,
 			"muhick_mode_of_payment": terms.mode_of_payment,
-			"muhick_delivery_location": requisition.delivery_location,
-			"muhick_delivery_period": requisition.delivery_period,
-			"incoterm": requisition.get("incoterm"),
-			"named_place": requisition.get("named_place"),
+			# the delivery as the supplier quoted it; where it is delivered is given on the order
+			"muhick_delivery_period": quoted.delivery_period,
+			"incoterm": quoted.incoterm,
+			"named_place": quoted.named_place,
 		}
 	)
-	# the delivery date agreed with the supplier is when the order requires its goods
-	agreed = getdate(requisition.delivery_date) if requisition.get("delivery_date") else None
 	for row in rows:
-		wanted = agreed or (getdate(row.schedule_date) if row.schedule_date else None)
+		wanted = getdate(row.schedule_date) if row.schedule_date else None
 		required = max(wanted, today) if wanted else today
 		order.append(
 			"items",

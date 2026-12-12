@@ -10,9 +10,13 @@
 {%- set day = frappe.utils.format_date(doc.requisition_date, "d") | int -%}
 {%- set day_suffix = "th" if day in (11, 12, 13) else {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th") -%}
 {%- set home_currency = frappe.db.get_value("Company", doc.company, "default_currency") -%}
-{%- set mode_type = frappe.db.get_value("Mode of Payment", doc.mode_of_payment, "type") if doc.mode_of_payment else None -%}
-{%- set by_cash = mode_type == "Cash" -%}
-{%- set by_other = doc.mode_of_payment and not by_cash -%}
+{#- how each supplier is paid: in cash, or another way, named in the second column -#}
+{%- set in_cash = {} -%}
+{%- set other_ways = [] -%}
+{%- for row in doc.supplier_terms or [] if row.mode_of_payment -%}
+	{%- set _paid = in_cash.update({row.supplier: frappe.db.get_value("Mode of Payment", row.mode_of_payment, "type") == "Cash"}) -%}
+	{%- if not in_cash[row.supplier] and row.mode_of_payment not in other_ways -%}{%- set _way = other_ways.append(row.mode_of_payment) -%}{%- endif -%}
+{%- endfor -%}
 {%- set project_names = [] -%}
 {%- for project in doc.items | map(attribute="project") | select | unique -%}
 	{%- set _named = project_names.append(frappe.db.get_value("Project", project, "project_name") or project) -%}
@@ -77,7 +81,7 @@
 				<th style="width: 13%">{{ _("Amount in ({0})").format(home_currency) }}</th>
 				<th style="width: 15%">{{ _("Source") }}</th>
 				<th style="width: 7%">{{ _("Pay in Cash") }}</th>
-				<th style="width: 7%">{{ _("Pay by {0}").format(doc.mode_of_payment if by_other else _("Cheque")) }}</th>
+				<th style="width: 7%">{{ _("Pay by {0}").format(other_ways | join(" / ") if other_ways else _("Cheque")) }}</th>
 			</tr>
 		</thead>
 		<tbody>
@@ -91,8 +95,8 @@
 				<td class="num">{{ money(row.rate, row.currency if row.currency != home_currency else None) }}</td>
 				<td class="num">{{ money(row.base_amount) }}</td>
 				<td>{{ row.supplier_name or row.supplier or "" }}</td>
-				<td class="mid">{{ tick(by_cash) }}</td>
-				<td class="mid">{{ tick(by_other) }}</td>
+				<td class="mid">{{ tick(row.supplier in in_cash and in_cash[row.supplier]) }}</td>
+				<td class="mid">{{ tick(row.supplier in in_cash and not in_cash[row.supplier]) }}</td>
 			</tr>
 			{%- endfor %}
 			<tr class="total">
@@ -110,15 +114,7 @@
 			{%- if row.payment_terms_type == "Advance" and row.advance_percent %} ({{ number(row.advance_percent) }}%){% endif -%}
 			{%- if row.payment_terms_type == "Credit" and row.credit_days %} ({{ _("{0} days").format(row.credit_days) }}){% endif -%}
 			{%- if not loop.last %};{% endif %}
-		{%- else %}
-			{{ _(doc.payment_terms_type) if doc.payment_terms_type else "" }}
-			{%- if doc.payment_terms_type == "Advance" and doc.advance_percent %} ({{ number(doc.advance_percent) }}%){% endif -%}
-			{%- if doc.payment_terms_type == "Credit" and doc.credit_days %} ({{ _("{0} days").format(doc.credit_days) }}){% endif %}
 		{%- endfor %}
-		{% if doc.incoterm %}&nbsp;&nbsp;<b>{{ _("Incoterm") }}:</b> {{ doc.incoterm }}{% if doc.named_place %} {{ doc.named_place }}{% endif %}{% endif %}
-		{% if doc.delivery_date %}&nbsp;&nbsp;<b>{{ _("Delivery Date") }}:</b> {{ frappe.utils.format_date(doc.delivery_date) }}{% endif %}
-		{% if doc.delivery_period %}&nbsp;&nbsp;<b>{{ _("Delivery Period") }}:</b> {{ doc.delivery_period }}{% endif %}
-		{% if doc.delivery_location %}&nbsp;&nbsp;<b>{{ _("Delivery Location") }}:</b> {{ doc.delivery_location }}{% endif %}
 	</div>
 
 	<table class="signatures">

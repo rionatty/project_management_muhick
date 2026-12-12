@@ -135,7 +135,7 @@ function add_quotation_lines(frm, lines, values) {
 	const present = new Set((frm.doc.items || []).map((row) => row.supplier_quotation_item));
 	lines.filter((line) => !present.has(line.supplier_quotation_item)).forEach((line) => frm.add_child("items", line));
 	frm.refresh_field("items");
-	["company", "project", "delivery_location", "delivery_period", "evaluation_summary"].forEach((field) => {
+	["company", "project", "evaluation_summary"].forEach((field) => {
 		if (values[field] && !frm.doc[field]) {
 			frm.set_value(field, values[field]);
 		}

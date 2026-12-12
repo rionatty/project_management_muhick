@@ -53,3 +53,4 @@ project_management_muhick.patches.estimate_sheet_columns
 project_management_muhick.patches.types_of_work
 project_management_muhick.patches.boq_columns
 project_management_muhick.patches.plan_request_drafts
+project_management_muhick.patches.requisition_supplier_terms
