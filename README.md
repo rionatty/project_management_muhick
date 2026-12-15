@@ -153,7 +153,9 @@ and certificates, retention, payments and the controls around them.
   start with; once the days to manufacture, to ship from the supplier to the port and to bring from the port to
   site are given, their sum, the two shipping legs on imports only). Each row names its supplier, brand and
   country of origin: the supplier and brand the budget line gives (else the item's brand), the country from the
-  supplier. Subcontractors has a row for each activity the schedule gives a subcontractor, with the
+  supplier. Both tabs show these columns in the procurement schedule's order, the two shipping legs on Import
+  Procurement only, and plans made before them took their suppliers, brands and countries the same way when the site
+  was updated. Subcontractors has a row for each activity the schedule gives a subcontractor, with the
   proposed subcontractor, the lead time to bring them in and the engage-by date. The schedule shows each
   activity's items and subcontractor under its name. The budget and the milestone material requests take
   the items from both tabs. Reports Local Procurement Plan, Import Procurement Plan (with the consignment

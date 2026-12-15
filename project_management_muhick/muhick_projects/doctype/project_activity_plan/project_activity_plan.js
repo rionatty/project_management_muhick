@@ -7,11 +7,24 @@ const ROW = "Project Activity Plan Activity";
 const ITEM = "Project Activity Plan Item";
 // the items each activity needs, as bought: the Local and Import Procurement tabs
 const ITEM_TABLES = ["items", "import_items"];
+// each tab shows the procurement schedule's columns in its order, the legs through the port on imports only
+const BOUGHT_FROM = ["phase_name", "activity", "item_code", "qty", "uom", "supplier", "brand", "country_of_origin", "lead_time_days", "order_by", "manufacturing_days"];
+const ON_SITE = ["required_by", "drafted_on", "remarks"];
+const SCHEDULE_COLUMNS = {
+	items: [...BOUGHT_FROM, ...ON_SITE],
+	import_items: [...BOUGHT_FROM, "to_port_days", "port_to_site_days", ...ON_SITE],
+};
 const ordered = (frm) => [...(frm.doc.activities || [])].sort((a, b) => a.idx - b.idx);
 
 frappe.ui.form.on("Project Activity Plan", {
 	setup(frm) {
 		ITEM_TABLES.forEach((table) => frm.set_query("item_code", table, () => ({ filters: { disabled: 0 } })));
+		Object.entries(SCHEDULE_COLUMNS).forEach(([table, columns]) => {
+			const field = frm.get_field(table);
+			if (field) {
+				field.grid.editable_fields = columns.map((fieldname) => ({ fieldname }));
+			}
+		});
 		frm.set_query("subcontractor", "subcontracts", () => ({ filters: { disabled: 0 } }));
 		// a row for each activity the schedule gives a subcontractor, made on saving
 		frm.set_df_property("subcontracts", "cannot_add_rows", true);

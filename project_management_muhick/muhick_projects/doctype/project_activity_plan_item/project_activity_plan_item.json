@@ -126,6 +126,7 @@
    "read_only": 1
   },
   {
+   "columns": 2,
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Remarks"
@@ -136,6 +137,7 @@
    "label": "Supplier and Lead Time"
   },
   {
+   "columns": 2,
    "fieldname": "supplier",
    "fieldtype": "Link",
    "label": "Supplier",
@@ -149,6 +151,7 @@
    "read_only": 1
   },
   {
+   "columns": 1,
    "fetch_from": "item_code.brand",
    "fetch_if_empty": 1,
    "fieldname": "brand",
@@ -157,6 +160,7 @@
    "options": "Brand"
   },
   {
+   "columns": 1,
    "fetch_from": "supplier.country",
    "fetch_if_empty": 1,
    "fieldname": "country_of_origin",
@@ -169,12 +173,14 @@
    "fieldtype": "Column Break"
   },
   {
+   "columns": 1,
    "fieldname": "manufacturing_days",
    "fieldtype": "Int",
    "label": "Manufacturing (Days)",
    "non_negative": 1
   },
   {
+   "columns": 1,
    "depends_on": "eval:doc.parentfield=='import_items'",
    "fieldname": "to_port_days",
    "fieldtype": "Int",
@@ -182,6 +188,7 @@
    "non_negative": 1
   },
   {
+   "columns": 1,
    "depends_on": "eval:doc.parentfield=='import_items'",
    "fieldname": "port_to_site_days",
    "fieldtype": "Int",
@@ -193,7 +200,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-15 12:00:00.000000",
+ "modified": "2026-12-15 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Project Activity Plan Item",
