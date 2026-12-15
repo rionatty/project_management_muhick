@@ -1,0 +1,142 @@
+{#- The plan's procurement schedule, landscape, in the house colours (navy, with the mint-to-blue stripe): the imports,
+    then the local purchases, then the subcontracted activities, numbered on. Each item shows the supplier, brand and
+    country it comes from, its lead time and so the date to order it, the days that make up that lead time (to
+    manufacture, to ship from the supplier to the port, to bring from the port to site) and the date it is expected on
+    site; a subcontracted activity, its proposed subcontractor, the date to engage them and when the activity starts. -#}
+{%- from "templates/print_formats/standard_macros.html" import add_header with context -%}
+{%- macro day(value) -%}{{ frappe.utils.format_date(value, "dd MMMM yyyy") if value else "" }}{%- endmacro -%}
+{%- set project_name = (frappe.db.get_value("Project", doc.project, "project_name") if doc.project else None) or doc.project or "" -%}
+{%- set lines = [] -%}
+{%- for table, group in (("import_items", _("Import Procurement")), ("items", _("Local Procurement"))) -%}
+	{%- for row in doc.get(table) or [] -%}
+		{%- set _line = lines.append({
+			"group": group,
+			"item": row.item_name or row.item_code,
+			"under": [row.phase_name, row.activity] | select | join(" · "),
+			"supplier": row.supplier_name or row.supplier or "",
+			"brand": row.brand or "",
+			"country": row.country_of_origin or "",
+			"lead": row.lead_time_days or 0,
+			"order": row.order_by,
+			"made": row.manufacturing_days or 0,
+			"shipped": (row.to_port_days or 0) if table == "import_items" else 0,
+			"carried": (row.port_to_site_days or 0) if table == "import_items" else 0,
+			"receipt": row.required_by,
+		}) -%}
+	{%- endfor -%}
+{%- endfor -%}
+{%- for row in doc.subcontracts or [] -%}
+	{%- set _line = lines.append({
+		"group": _("Subcontractors"),
+		"item": row.activity or row.scope or "",
+		"under": row.phase_name or "",
+		"supplier": row.subcontractor_name or row.subcontractor or "",
+		"brand": "",
+		"country": (frappe.db.get_value("Supplier", row.subcontractor, "country") if row.subcontractor else None) or "",
+		"lead": row.lead_time_days or 0,
+		"order": row.engage_by,
+		"made": 0,
+		"shipped": 0,
+		"carried": 0,
+		"receipt": row.start_date,
+	}) -%}
+{%- endfor -%}
+
+<style>
+	.print-format { orientation: Landscape; }
+	@page { size: landscape; }
+	@media screen { .print-format { max-width: 11.69in; } }
+	.muhick-schedule { font-size: 10.5px; color: #1d2340; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+	.muhick-schedule table { width: 100%; border-collapse: collapse; }
+	.print-format .muhick-schedule td, .print-format .muhick-schedule th { padding: 4px 6px !important; }
+	.muhick-schedule table.band td { background: #0f1a4a; color: #ffffff; }
+	.print-format .muhick-schedule table.band td { padding: 9px 12px !important; vertical-align: middle !important; }
+	.muhick-schedule .title { font-size: 17px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; }
+	.muhick-schedule .number { text-align: right; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+	.muhick-schedule .number b { font-size: 13px; letter-spacing: 0; text-transform: none; }
+	.muhick-schedule .stripe { height: 4px; background: #0b4ff3; background: -webkit-linear-gradient(left, #00d9a3, #09b2fe, #0b4ff3); background: linear-gradient(to right, #00d9a3, #09b2fe, #0b4ff3); }
+	.muhick-schedule .stripe.end { margin-top: 14px; height: 3px; }
+	.muhick-schedule table.heading { margin: 10px 0; }
+	.print-format .muhick-schedule table.heading td { padding: 0 !important; vertical-align: bottom !important; }
+	.muhick-schedule .project { font-size: 13px; font-weight: bold; color: #0f1a4a; text-transform: uppercase; }
+	.muhick-schedule .company { margin-top: 2px; color: #5a6485; }
+	.muhick-schedule td.state-cell { text-align: right; white-space: nowrap; }
+	.muhick-schedule .state { display: inline-block; padding: 2px 9px; border: 1px solid #0b4ff3; border-radius: 10px; color: #0b4ff3; font-size: 9.5px; letter-spacing: 1px; text-transform: uppercase; }
+	.muhick-schedule table.lines thead { display: table-header-group; }
+	.muhick-schedule table.lines tr { page-break-inside: avoid; }
+	.muhick-schedule table.lines th { background: #0f1a4a; color: #ffffff; font-size: 9.5px; font-weight: bold; border: 1px solid #0f1a4a; text-align: left; }
+	.print-format .muhick-schedule table.lines th { vertical-align: middle !important; }
+	.muhick-schedule table.lines th.worked { background: #0b4ff3; border-color: #0b4ff3; }
+	.muhick-schedule table.lines td { border: 1px solid #c9d3ea; }
+	.muhick-schedule table.lines th.centre, .muhick-schedule table.lines td.centre { text-align: center; }
+	.muhick-schedule table.lines tr.alt td { background: #f7f9fe; }
+	.muhick-schedule table.lines td.worked { background: #eef3fe; }
+	.muhick-schedule table.lines tr.alt td.worked { background: #e4ecfd; }
+	.muhick-schedule table.lines tr.group td { background: #effaf6; color: #0f1a4a; font-size: 9.5px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; border-left: 4px solid #00d9a3; }
+	.muhick-schedule .strong { font-weight: bold; color: #0f1a4a; }
+	.muhick-schedule small.under { color: #5a6485; }
+	.muhick-schedule td.empty { color: #5a6485; font-style: italic; }
+</style>
+
+<div class="muhick-schedule">
+	{{ add_header(1, 1, doc, letter_head, no_letterhead, footer, print_settings, "<span></span>") }}
+	<table class="band">
+		<tr>
+			<td class="title">{{ _("Procurement Schedule") }}</td>
+			<td class="number">{{ _("Activity Plan") }}<br><b>{{ doc.name }}</b></td>
+		</tr>
+	</table>
+	<div class="stripe"></div>
+	<table class="heading">
+		<tr>
+			<td>
+				<div class="project">{{ _("Project") }}: {{ project_name }}</div>
+				<div class="company">{{ doc.company or "" }}</div>
+			</td>
+			<td class="state-cell">{% if doc.workflow_state %}<span class="state">{{ _(doc.workflow_state) }}</span>{% endif %}</td>
+		</tr>
+	</table>
+
+	<table class="lines">
+		<thead>
+			<tr>
+				<th class="centre" style="width: 3%">{{ _("No.") }}</th>
+				<th style="width: 19%">{{ _("Item") }}</th>
+				<th style="width: 14%">{{ _("Supplier") }}</th>
+				<th style="width: 8%">{{ _("Brand") }}</th>
+				<th style="width: 8%">{{ _("Country of Origin") }}</th>
+				<th class="centre worked" style="width: 7%">{{ _("Lead Time (Calendar Days)") }}</th>
+				<th class="centre worked" style="width: 10%">{{ _("Expected Date of Order") }}</th>
+				<th class="centre" style="width: 7%">{{ _("Manufacturing (Days)") }}</th>
+				<th class="centre" style="width: 7%">{{ _("Supplier to Port (Days)") }}</th>
+				<th class="centre" style="width: 7%">{{ _("Port to Site (Days)") }}</th>
+				<th class="centre" style="width: 10%">{{ _("Expected Date of Receipt on Site") }}</th>
+			</tr>
+		</thead>
+		<tbody>
+			{%- set ns = namespace(group=None) %}
+			{%- for line in lines %}
+			{%- if line.group != ns.group %}
+			{%- set ns.group = line.group %}
+			<tr class="group"><td colspan="11">{{ line.group }}</td></tr>
+			{%- endif %}
+			<tr class="line {{ loop.cycle('', 'alt') }}">
+				<td class="centre">{{ loop.index }}</td>
+				<td><span class="strong">{{ line.item }}</span>{% if line.under %}<br><small class="under">{{ line.under }}</small>{% endif %}</td>
+				<td>{{ line.supplier }}</td>
+				<td>{{ line.brand }}</td>
+				<td>{{ line.country }}</td>
+				<td class="centre worked">{{ line.lead }}</td>
+				<td class="centre worked strong">{{ day(line.order) }}</td>
+				<td class="centre">{{ line.made }}</td>
+				<td class="centre">{{ line.shipped }}</td>
+				<td class="centre">{{ line.carried }}</td>
+				<td class="centre">{{ day(line.receipt) }}</td>
+			</tr>
+			{%- else %}
+			<tr><td colspan="11" class="centre empty">{{ _("Nothing to procure on this plan.") }}</td></tr>
+			{%- endfor %}
+		</tbody>
+	</table>
+	<div class="stripe end"></div>
+</div>

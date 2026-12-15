@@ -94,6 +94,15 @@ function activities_of(frm) {
 
 const order_by = (row) => (row.required_by ? frappe.datetime.add_days(row.required_by, -cint(row.lead_time_days)) : null);
 
+// the days to make the goods, ship them to the port and bring them to site make up the lead time, once any is given
+function set_lead_time(frm, cdt, cdn) {
+	const row = locals[cdt][cdn];
+	const days = cint(row.manufacturing_days) + cint(row.to_port_days) + cint(row.port_to_site_days);
+	if (days) {
+		frappe.model.set_value(cdt, cdn, "lead_time_days", days);
+	}
+}
+
 frappe.ui.form.on(ITEM, {
 	// an item needed for an activity is on that activity's milestone, needed when it starts
 	activity(frm, cdt, cdn) {
@@ -122,6 +131,9 @@ frappe.ui.form.on(ITEM, {
 		row.order_by = order_by(row);
 		frm.refresh_field(row.parentfield);
 	},
+	manufacturing_days: set_lead_time,
+	to_port_days: set_lead_time,
+	port_to_site_days: set_lead_time,
 });
 
 frappe.ui.form.on("Project Activity Plan Subcontract", {

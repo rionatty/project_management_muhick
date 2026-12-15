@@ -166,7 +166,8 @@ for name, d in OURS.items():
 					err(f"{where}: fetch_from target {tdt}.{target} does not exist")
 		for key in ("depends_on", "mandatory_depends_on", "read_only_depends_on"):
 			for ref in re.findall(r"doc\.(?!__)([a-z_0-9]+)", f.get(key) or ""):
-				if ref not in byname and ref != "docstatus":
+				# every row of a table also knows which table it is in and where
+				if ref not in byname and ref != "docstatus" and not (d.get("istable") and ref in ("parent", "parentfield", "parenttype", "idx")):
 					err(f"{where}: {key} refers to missing field {ref}")
 		default = f.get("default")
 		if ft == "Select" and default and default not in (f.get("options") or "").split("\n"):

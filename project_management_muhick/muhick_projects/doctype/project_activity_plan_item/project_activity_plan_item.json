@@ -17,7 +17,16 @@
   "lead_time_days",
   "order_by",
   "drafted_on",
-  "remarks"
+  "remarks",
+  "supplier_section",
+  "supplier",
+  "supplier_name",
+  "brand",
+  "country_of_origin",
+  "column_break_2",
+  "manufacturing_days",
+  "to_port_days",
+  "port_to_site_days"
  ],
  "fields": [
   {
@@ -96,7 +105,8 @@
    "fieldname": "lead_time_days",
    "fieldtype": "Int",
    "in_list_view": 1,
-   "label": "Lead Time (Days)"
+   "label": "Lead Time (Days)",
+   "read_only_depends_on": "eval:(doc.manufacturing_days||0)+(doc.to_port_days||0)+(doc.port_to_site_days||0)>0"
   },
   {
    "columns": 1,
@@ -119,13 +129,71 @@
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Remarks"
+  },
+  {
+   "fieldname": "supplier_section",
+   "fieldtype": "Section Break",
+   "label": "Supplier and Lead Time"
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Supplier",
+   "options": "Supplier"
+  },
+  {
+   "fetch_from": "supplier.supplier_name",
+   "fieldname": "supplier_name",
+   "fieldtype": "Data",
+   "label": "Supplier Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "item_code.brand",
+   "fetch_if_empty": 1,
+   "fieldname": "brand",
+   "fieldtype": "Link",
+   "label": "Brand",
+   "options": "Brand"
+  },
+  {
+   "fetch_from": "supplier.country",
+   "fetch_if_empty": 1,
+   "fieldname": "country_of_origin",
+   "fieldtype": "Link",
+   "label": "Country of Origin",
+   "options": "Country"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "manufacturing_days",
+   "fieldtype": "Int",
+   "label": "Manufacturing (Days)",
+   "non_negative": 1
+  },
+  {
+   "depends_on": "eval:doc.parentfield=='import_items'",
+   "fieldname": "to_port_days",
+   "fieldtype": "Int",
+   "label": "Supplier to Port (Days)",
+   "non_negative": 1
+  },
+  {
+   "depends_on": "eval:doc.parentfield=='import_items'",
+   "fieldname": "port_to_site_days",
+   "fieldtype": "Int",
+   "label": "Port to Site (Days)",
+   "non_negative": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-15 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Project Activity Plan Item",

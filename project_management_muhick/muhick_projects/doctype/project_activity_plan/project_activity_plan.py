@@ -20,11 +20,13 @@ weights or valuations is a revision: a new plan that states why the schedule mov
 dates stay on each task as its baseline.
 
 The procurement plan has three tabs. Local Procurement and Import Procurement hold the items each activity needs, as
-bought: each is needed on site when its activity starts unless a date is given, and is to be ordered its lead time
-before that. The budget and the milestone material requests are taken from them. Subcontractors follows the activities
-the schedule gives a subcontractor, with who is proposed and when to engage them. The Local and Import Procurement
-Plan reports and the Subcontractor Plan read them, and once the plan is approved each line's request, or each
-activity's RFQ, is drafted ahead of its order-by or engage-by date (procurement_plans.py).
+bought, with the supplier, brand and country they come from: each is needed on site when its activity starts unless a
+date is given, and is to be ordered its lead time before that, the days to make it, ship it to the port and bring it to
+site when those are given. The budget and the milestone material requests are taken from them. Subcontractors follows
+the activities the schedule gives a subcontractor, with who is proposed and when to engage them. The Local and Import
+Procurement Plan reports and the Subcontractor Plan read them, the Procurement Schedule print lays all three out, and
+once the plan is approved each line's request, or each activity's RFQ, is drafted ahead of its order-by or engage-by
+date (procurement_plans.py).
 """
 
 import base64
@@ -63,7 +65,10 @@ SUBCONTRACTED = RESPONSIBILITIES[2]
 # the items each activity needs, by how they are bought, and the tab each is on
 ITEM_TABLES = {"items": "Local Procurement", "import_items": "Import Procurement"}
 ITEM_SOURCES = {"items": "Local", "import_items": "International"}
-ITEM_FIELDS = ("phase_name", "activity", "item_code", "item_name", "qty", "uom", "required_by", "follows_schedule", "lead_time_days", "order_by", "remarks")
+ITEM_FIELDS = (
+	"phase_name", "activity", "item_code", "item_name", "qty", "uom", "required_by", "follows_schedule", "lead_time_days", "order_by", "remarks",
+	"supplier", "supplier_name", "brand", "country_of_origin", "manufacturing_days", "to_port_days", "port_to_site_days",
+)
 SUBCONTRACT_FIELDS = (
 	"phase_name", "activity", "task", "scope", "subcontractor", "subcontractor_name", "start_date", "lead_time_days", "engage_by", "drafted_on",
 	"remarks",
@@ -202,7 +207,8 @@ class ProjectActivityPlan(Document):
 		"""While the plan is a draft, what the project's budget gives each of its milestones: the goods it buys, on the
 		Local or Import Procurement tab as it buys them, and its subcontracted works for the Subcontractors tab. What the
 		plan does not list yet of an item under a milestone, on either tab, is added under the milestone, so the plan holds
-		at least the budget's quantity; rows typed, or moved under an activity, are kept."""
+		at least the budget's quantity; rows typed, or moved under an activity, are kept. A row naming no supplier or brand
+		yet takes the budget's."""
 		self.flags.budget_works = {}
 		budget = _project_budget(self.project)
 		if not budget:
@@ -225,6 +231,15 @@ class ProjectActivityPlan(Document):
 		for table, rows in _budget_goods(lines, currency, place).items():
 			for key, row in rows.items():
 				wanted[key][table] = row
+		for table in ITEM_TABLES:
+			for row in self.get(table):
+				given = wanted.get((row.phase_name, row.item_code), {}).get(table)
+				if not given:
+					continue
+				if not row.supplier and given.get("supplier"):
+					row.update({"supplier": given["supplier"], "supplier_name": given.get("supplier_name")})
+					row.country_of_origin = row.country_of_origin or given.get("country_of_origin")
+				row.brand = row.brand or given.get("brand")
 		added = 0
 		for (milestone, item), tabs in wanted.items():
 			missing = sum(row["qty"] for row in tabs.values()) - listed[(milestone, item)]
@@ -245,7 +260,7 @@ class ProjectActivityPlan(Document):
 	def validate_items(self):
 		"""The items each activity needs, bought locally or imported, each on its own tab: under an activity of the
 		schedule, or its milestone alone; needed on site when the activity starts unless a date is given, and so to be
-		ordered its lead time before that."""
+		ordered its lead time before that: the days to make it, ship it to the port and bring it to site, when given."""
 		phases = {row.phase_name: row for row in self.phases}
 		named = self.activity_rows()
 		anywhere = {}
@@ -273,6 +288,12 @@ class ProjectActivityPlan(Document):
 				if cint(row.follows_schedule) or not row.required_by:
 					row.required_by = activity.start_date if activity else phases[row.phase_name].planned_start
 					row.follows_schedule = 1
+				if table == "items":
+					# bought here, so nothing comes through a port
+					row.to_port_days = row.port_to_site_days = 0
+				made_and_carried = cint(row.manufacturing_days) + cint(row.to_port_days) + cint(row.port_to_site_days)
+				if made_and_carried:
+					row.lead_time_days = made_and_carried
 				row.order_by = add_days(row.required_by, -cint(row.lead_time_days)) if row.required_by else None
 
 	def set_subcontracts(self):
@@ -977,7 +998,7 @@ def _budget_lines(budget) -> list:
 		filters={"parent": budget, "parenttype": "Project Budget", "parentfield": ("in", tables), "stage": ("is", "set")},
 		fields=[
 			"parentfield", "idx", "stage", "phase", "item_code", "description", "qty", "people", "uom", "contract_percent", "currency",
-			"procurement_type", "supplier", "cost_code", "required_by_date", "lead_time_days",
+			"procurement_type", "supplier", "brand", "cost_code", "required_by_date", "lead_time_days",
 		],
 	)
 	lines.sort(key=lambda line: (tables.index(line.parentfield), line.idx))
@@ -1007,8 +1028,9 @@ def _budget_works(lines, place) -> dict:
 def _budget_goods(lines, currency, place) -> dict:
 	"""{tab: {(milestone, item): row}} for the goods a budget's lines buy, in the milestone place(line) gives (none: left
 	out): imported when the budget buys them abroad, in the item's stock unit, needed on site by the first date a line
-	gives (else when the milestone starts) and ordered the longest lead time a line gives ahead, else the item's own.
-	What comes from stock, or is no purchase, is left out."""
+	gives (else when the milestone starts) and ordered the longest lead time a line gives ahead, else the item's own; from
+	the supplier the first line naming one gives, which is where it comes from, and of the brand the first line naming one
+	gives, else the item's. What comes from stock, or is no purchase, is left out."""
 	tabs = {table: {} for table in ITEM_TABLES}
 	for line in lines:
 		milestone = place(line)
@@ -1020,12 +1042,15 @@ def _budget_goods(lines, currency, place) -> dict:
 		table = "import_items" if estimate.is_imported(line, currency) else "items"
 		row = tabs[table].get((milestone, line.item_code))
 		if not row:
-			item = frappe.get_cached_value("Item", line.item_code, ["item_name", "stock_uom", "lead_time_days"], as_dict=True) or frappe._dict()
+			item = frappe.get_cached_value("Item", line.item_code, ["item_name", "stock_uom", "lead_time_days", "brand"], as_dict=True) or frappe._dict()
 			row = tabs[table][(milestone, line.item_code)] = {
 				"phase_name": milestone, "item_code": line.item_code, "item_name": item.item_name, "uom": item.stock_uom, "qty": 0,
-				"required_by": None, "lead_time_days": 0, "own_lead_time": cint(item.lead_time_days),
+				"required_by": None, "lead_time_days": 0, "own_lead_time": cint(item.lead_time_days), "supplier": None, "brand": None,
+				"own_brand": item.brand,
 			}
 		row["qty"] += qty
+		row["supplier"] = row["supplier"] or line.supplier
+		row["brand"] = row["brand"] or line.brand
 		if line.required_by_date and (not row["required_by"] or getdate(line.required_by_date) < getdate(row["required_by"])):
 			row["required_by"] = getdate(line.required_by_date)
 		row["lead_time_days"] = max(row["lead_time_days"], cint(line.lead_time_days))
@@ -1034,7 +1059,17 @@ def _budget_goods(lines, currency, place) -> dict:
 			row["follows_schedule"] = 0 if row["required_by"] else 1
 			own = row.pop("own_lead_time")
 			row["lead_time_days"] = row["lead_time_days"] or own or None
+			own_brand = row.pop("own_brand")
+			row["brand"] = row["brand"] or own_brand
+			row.update(_supplier_details(row["supplier"]))
 	return tabs
+
+
+def _supplier_details(supplier) -> dict:
+	"""A plan row's supplier name, and its country as where the goods come from (set here for rows added on saving,
+	which come after the form's own fetching)."""
+	found = (frappe.get_cached_value("Supplier", supplier, ["supplier_name", "country"], as_dict=True) if supplier else None) or frappe._dict()
+	return {"supplier_name": found.supplier_name, "country_of_origin": found.country}
 
 
 def _fit_phases(phases, activities):

@@ -116,7 +116,10 @@ def item_rows(filters, source) -> list:
 	rows = frappe.get_all(
 		"Project Activity Plan Item",
 		filters={"parent": ("in", list(project_of)), "parentfield": TABLES[source]},
-		fields=["parent", "phase_name", "activity", "item_code", "item_name", "qty", "uom", "required_by", "lead_time_days", "order_by", "remarks"],
+		fields=[
+			"parent", "phase_name", "activity", "item_code", "item_name", "qty", "uom", "supplier", "brand", "country_of_origin", "required_by",
+			"lead_time_days", "order_by", "manufacturing_days", "to_port_days", "port_to_site_days", "remarks",
+		],
 		order_by="idx asc",
 	)
 	for row in rows:
@@ -240,6 +243,9 @@ def _same(one, other) -> bool:
 
 
 def item_columns(source) -> list:
+	"""In the procurement schedule's order: the item, where it comes from, its lead time and so when to order it, the days
+	that make up the lead time (for an import, to make it, ship it to the port and bring it to site), when it is needed
+	on site, and then where it stands."""
 	columns = [
 		{"fieldname": "project", "label": _("Project"), "fieldtype": "Link", "options": "Project", "width": 140},
 		{"fieldname": "phase_name", "label": _("Milestone / Phase"), "fieldtype": "Data", "width": 160},
@@ -248,9 +254,20 @@ def item_columns(source) -> list:
 		{"fieldname": "item_name", "label": _("Item Name"), "fieldtype": "Data", "width": 160},
 		{"fieldname": "qty", "label": _("Qty"), "fieldtype": "Float", "width": 80},
 		{"fieldname": "uom", "label": _("UOM"), "fieldtype": "Link", "options": "UOM", "width": 70},
-		{"fieldname": "required_by", "label": _("Required on Site"), "fieldtype": "Date", "width": 115},
+		{"fieldname": "supplier", "label": _("Supplier"), "fieldtype": "Link", "options": "Supplier", "width": 150},
+		{"fieldname": "brand", "label": _("Brand"), "fieldtype": "Link", "options": "Brand", "width": 100},
+		{"fieldname": "country_of_origin", "label": _("Country of Origin"), "fieldtype": "Link", "options": "Country", "width": 110},
 		{"fieldname": "lead_time_days", "label": _("Lead Time (Days)"), "fieldtype": "Int", "width": 90},
 		{"fieldname": "order_by", "label": _("Order By"), "fieldtype": "Date", "width": 105},
+		{"fieldname": "manufacturing_days", "label": _("Manufacturing (Days)"), "fieldtype": "Int", "width": 110},
+	]
+	if source == IMPORT:
+		columns += [
+			{"fieldname": "to_port_days", "label": _("Supplier to Port (Days)"), "fieldtype": "Int", "width": 115},
+			{"fieldname": "port_to_site_days", "label": _("Port to Site (Days)"), "fieldtype": "Int", "width": 100},
+		]
+	columns += [
+		{"fieldname": "required_by", "label": _("Required on Site"), "fieldtype": "Date", "width": 115},
 		{"fieldname": "days_to_order", "label": _("Days to Order"), "fieldtype": "Int", "width": 90},
 		{"fieldname": "requested_qty", "label": _("Requested"), "fieldtype": "Float", "width": 90},
 		{"fieldname": "ordered_qty", "label": _("Ordered"), "fieldtype": "Float", "width": 90},

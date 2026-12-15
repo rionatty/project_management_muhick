@@ -150,12 +150,19 @@ and certificates, retention, payments and the controls around them.
 - The activity plan holds the procurement plan on three tabs. Local Procurement and Import Procurement list
   the items each activity needs (or a milestone alone), as bought: each is needed on site when its activity
   starts unless a date is typed, and is to be ordered its lead time before (the item's Lead Time in days to
-  start with). Subcontractors has a row for each activity the schedule gives a subcontractor, with the
+  start with; once the days to manufacture, to ship from the supplier to the port and to bring from the port to
+  site are given, their sum, the two shipping legs on imports only). Each row names its supplier, brand and
+  country of origin: the supplier and brand the budget line gives (else the item's brand), the country from the
+  supplier. Subcontractors has a row for each activity the schedule gives a subcontractor, with the
   proposed subcontractor, the lead time to bring them in and the engage-by date. The schedule shows each
   activity's items and subcontractor under its name. The budget and the milestone material requests take
   the items from both tabs. Reports Local Procurement Plan, Import Procurement Plan (with the consignment
   carrying each item) and Subcontractor Plan (with its request for quotation and agreement) read the current
-  approved plan of each project, or the one awaiting approval, and flag what is late or due soon.
+  approved plan of each project, or the one awaiting approval, and flag what is late or due soon. The
+  Procurement Schedule print lays the plan out landscape, in the house colours: the imports, then the local
+  purchases, then the subcontracted activities, numbered on, each with its supplier, brand, country of origin,
+  lead time, expected date of order, the days to manufacture, to the port and to site, and the expected date of
+  receipt on site.
 - Requests drafted from the approved activity plan, each day, for the Procurement Manager: a draft material
   request per milestone for the items bought locally, 14 days before their order-by date, and one for the
   imported items 30 days before; a draft subcontract RFQ for each subcontracted activity 30 days before its
