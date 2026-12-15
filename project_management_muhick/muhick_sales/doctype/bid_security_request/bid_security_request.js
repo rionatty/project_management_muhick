@@ -1,6 +1,41 @@
 // Copyright (c) 2026, CyveTech and contributors
 // For license information, please see license.txt
 
+// the expenses that come with the chosen facility: one the request already has takes the facility's amount and terms,
+// the others are added, and those the facility chosen before brought in go while they are still as they came
+const EXPENSE_FIELDS = ["expense_type", "description", "expense_account", "amount", "recurring", "frequency"];
+const take_facility_expenses = (frm) => {
+	const previous = frm.__facility || null;
+	const chosen = frm.doc.bank_facility || null;
+	frm.__facility = chosen;
+	if (previous === chosen) {
+		return Promise.resolve();
+	}
+	return frappe
+		.xcall("project_management_muhick.muhick_sales.doctype.bid_security_request.bid_security_request.get_facility_expenses", {
+			bank_facility: chosen,
+			previous: previous,
+		})
+		.then((found) => {
+			const as_came = (row) => found.previous.some((e) => e.expense_type === row.expense_type && flt(e.amount) === flt(row.amount));
+			const rows = frm.doc.expenses || [];
+			rows.filter(as_came).forEach((row) => frappe.model.clear_doc(row.doctype, row.name));
+			frm.doc.expenses = rows.filter((row) => !as_came(row));
+			found.expenses.forEach((e) => {
+				const values = Object.fromEntries(EXPENSE_FIELDS.map((field) => [field, e[field]]));
+				const row = frm.doc.expenses.find((r) => r.expense_type === e.expense_type);
+				if (row) {
+					Object.assign(row, values, { description: e.description || row.description, expense_account: e.expense_account || row.expense_account });
+				} else {
+					frm.add_child("expenses", values);
+				}
+			});
+			frm.doc.expenses.forEach((row, i) => (row.idx = i + 1));
+			frm.refresh_field("expenses");
+			frm.dirty();
+		});
+};
+
 frappe.ui.form.on("Bid Security Request", {
 	setup(frm) {
 		frm.set_query("security_type", "securities", () => ({ filters: { kind: "Bid Security" } }));
@@ -13,8 +48,9 @@ frappe.ui.form.on("Bid Security Request", {
 		}));
 	},
 
-	// what the chosen facility has left, before the request is approved
+	// what the chosen facility has left, before the request is approved, and the expenses that come with it
 	bank_facility(frm) {
+		take_facility_expenses(frm);
 		if (!frm.doc.bank_facility) {
 			frm.set_value("facility_available", 0);
 			return;
@@ -33,6 +69,8 @@ frappe.ui.form.on("Bid Security Request", {
 	},
 
 	refresh(frm) {
+		// the facility whose expenses the request has, so choosing another takes its out
+		frm.__facility = frm.doc.bank_facility || null;
 		if (frm.doc.docstatus !== 1) {
 			return;
 		}

@@ -291,7 +291,9 @@ and certificates, retention, payments and the controls around them.
   they are left empty. A supplier invoice is numbered in the site's own LOC or IMP series by its supplier's group
   (under one named International), as Muhick Settings names them. Every Monday Finance hears, per bank account, of
   the payments and journals not yet reconciled.
-- A bank facility is named by its bank and Facility Type, and its Fees tab shows the fees on its limit. A bid security
+- A bank facility is named by its bank and Facility Type, and its Fees and Expenses tab shows the fees on its limit and
+  the expenses a bid security drawn on it brings, which a bid security request takes when the facility is chosen (an
+  expense it already has takes the facility's amount, and those of a facility chosen before go). A bid security
   line has its From and To dates and its fees per quarter and in total at the facility's rate, and an instrument is
   closed with remarks. Project Funds Statement shows when money is expected in and out.
 - A supplier is paid against their EFRIS invoice: a payment of an invoice is submitted only once the invoice carries the

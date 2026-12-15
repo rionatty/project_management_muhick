@@ -13,6 +13,13 @@ const facility_fees = (frm) => {
 };
 
 frappe.ui.form.on("Bank Facility", {
+	setup(frm) {
+		// the expenses that come with a bid security drawn on the facility, as a bid security request has them
+		frm.set_query("expense_type", "expenses", () => ({ filters: { kind: "Bid Security Expense" } }));
+		frm.set_query("expense_account", "expenses", () => ({
+			filters: { company: frm.doc.company, is_group: 0, root_type: "Expense" },
+		}));
+	},
 	limit_amount: facility_fees,
 	arrangement_fee_percent: facility_fees,
 	renewal_fee_percent: facility_fees,

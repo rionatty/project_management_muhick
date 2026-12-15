@@ -133,6 +133,28 @@ def get_facility_headroom(bank_facility: str, request: str | None = None) -> dic
 	return facility_headroom(bank_facility, request)
 
 
+# what a request takes of an expense that comes with its facility
+EXPENSE_FIELDS = ("expense_type", "description", "expense_account", "amount", "recurring", "frequency")
+
+
+@frappe.whitelist()
+def get_facility_expenses(bank_facility: str | None = None, previous: str | None = None) -> dict:
+	"""The expenses that come with the facility a request chooses, and those of the facility it had before."""
+	frappe.has_permission("Bid Security Request", "read", throw=True)
+	return {"expenses": facility_expenses(bank_facility), "previous": facility_expenses(previous)}
+
+
+def facility_expenses(bank_facility) -> list:
+	if not bank_facility:
+		return []
+	return frappe.get_all(
+		"Bid Security Expense",
+		filters={"parenttype": "Bank Facility", "parent": bank_facility, "parentfield": "expenses"},
+		fields=list(EXPENSE_FIELDS),
+		order_by="idx",
+	)
+
+
 def facility_headroom(bank_facility, exclude=None) -> dict:
 	"""A facility's limit, the securities running on it, those of approved requests not yet issued
 	(other than the excluded request), and what is left."""
