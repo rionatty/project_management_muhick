@@ -85,6 +85,8 @@ override_whitelisted_methods = {
 	"erpnext.crm.doctype.opportunity.opportunity.make_supplier_quotation": "project_management_muhick.overrides.crm.make_supplier_quotation",
 	# a supplier's quotation from a request for quotation starts without prices
 	"erpnext.buying.doctype.request_for_quotation.request_for_quotation.make_supplier_quotation_from_rfq": "project_management_muhick.overrides.buying.make_supplier_quotation_from_rfq",
+	# the stock add-on starts a new landed cost voucher with a line for each landed cost of the list
+	"stock_addon.stock_addon.doctype.landed_cost_voucher.landed_cost_voucher.get_landed_cost_defaults": "project_management_muhick.muhick_finance.doctype.landed_cost_expense.landed_cost_expense.get_landed_cost_defaults",
 }
 
 # Document events

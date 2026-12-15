@@ -12,6 +12,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import add_days, add_to_date, date_diff, flt, getdate, nowdate
 
+from project_management_muhick.muhick_finance.doctype.landed_cost_expense.landed_cost_expense import landed_cost_expenses
 from project_management_muhick.muhick_projects.utils import validate_dates
 from project_management_muhick.utils.common import FM, FO, notify_roles
 
@@ -153,7 +154,9 @@ def make_landed_cost_voucher(source_name: str):
 			},
 		)
 	voucher.get_items_from_purchase_receipts()
-	# left empty for Finance to choose where the chart has none of this type, or several
+	# a charge goes to the account of the landed cost of its name; else to the chart's one ledger for costs included in
+	# valuation, left empty for Finance to choose where it has none of this type, or several
+	listed = {e.landed_cost_name.casefold(): e.expense_account for e in landed_cost_expenses(shipment.company)}
 	accounts = frappe.get_all(
 		"Account",
 		filters={"company": shipment.company, "account_type": "Expenses Included In Valuation", "is_group": 0, "disabled": 0},
@@ -164,7 +167,7 @@ def make_landed_cost_voucher(source_name: str):
 	for row in charges:
 		line = {
 			"description": f"{_(row.charge_type)}: {row.description}" if row.description else _(row.charge_type),
-			"expense_account": accounts[0] if len(accounts) == 1 else None,
+			"expense_account": listed.get(row.charge_type.casefold()) or (accounts[0] if len(accounts) == 1 else None),
 			"account_currency": currency,
 			"exchange_rate": 1,
 			"amount": row.amount,

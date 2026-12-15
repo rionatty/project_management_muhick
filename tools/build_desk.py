@@ -119,7 +119,7 @@ CARDS = [
 	]),
 	("Setup", [
 		("Muhick Settings", "Muhick Settings", D), ("Phase Templates", "Project Template", D), ("Cost Code", "Cost Code", D),
-		("Labour Trade", "Labour Trade", D),
+		("Labour Trade", "Labour Trade", D), ("Landed Cost Expenses", "Landed Cost Expense", D),
 	]),
 ]
 SHORTCUTS = [

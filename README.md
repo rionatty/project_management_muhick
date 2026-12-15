@@ -253,10 +253,15 @@ and certificates, retention, payments and the controls around them.
   bank's other instruments, and the consignment reads it from there. The consignment holds the commercial
   invoice and packing list, and attaching the invoice tells Finance to book the reserve invoice (Create >
   Reserve Invoice). Its charges open as a Landed Cost Voucher on the goods received (Create > Landed Cost
-  Voucher), less VAT and withholding tax, which the company claims back. Where the voucher's charges carry a
+  Voucher), less VAT and withholding tax, which the company claims back, each on the account of the landed cost of
+  its name. Where the voucher's charges carry a
   Supplier (stock_addon adds one, and on submit makes each supplier's invoice), each charge takes its Payee, else
   the consignment's freight forwarder for freight and its clearing agent for the agent's fees. Those invoices
   are on the consignment and are not matched against an order.
+- Landed Cost Expenses (under Setup) name each landed cost and its expense account. A new landed cost voucher starts
+  with a line for each landed cost of its company, by its name and on its account, to be priced; stock_addon fills the
+  voucher and drops the lines left unpriced when it is saved, and takes the accounts ticked Landed Cost Account on
+  the chart while the list has none of the company's.
 - A site store per project; approvals for returns from site, disposals, deliveries and customer returns.
 
 **Finance and controls**
