@@ -25,6 +25,7 @@ frappe.ui.form.on("Supplier Evaluation", {
 			);
 		}
 		show_selection(frm);
+		show_purchase(frm);
 	},
 
 	// a new evaluation starts from the request's quotations, the lowest valid price chosen on each line
@@ -52,6 +53,70 @@ frappe.ui.form.on("Supplier Evaluation", {
 		});
 	},
 });
+
+// After the evaluation: the requisition for its chosen lines, and once that is approved, the orders, from here as well as
+// from the requisition; until then, where the requisition's approval stands.
+function show_purchase(frm) {
+	if (frm.doc.docstatus !== 1) {
+		return;
+	}
+	frappe.xcall("project_management_muhick.muhick_procurement.doctype.supplier_evaluation.supplier_evaluation.get_purchase_position", { evaluation: frm.doc.name }).then((position) => {
+		if (position.quotations.length && frappe.model.can_create("Procurement Requisition")) {
+			frm.add_custom_button(
+				__("Procurement Requisition"),
+				() =>
+					frappe.model.open_mapped_doc({
+						method: "project_management_muhick.muhick_procurement.doctype.procurement_requisition.procurement_requisition.make_from_supplier_quotation",
+						source_name: JSON.stringify(position.quotations),
+					}),
+				__("Create")
+			);
+		}
+		if (position.to_order && frappe.model.can_create("Purchase Order")) {
+			frm.add_custom_button(__("Purchase Order"), () => make_purchase_orders(frm), __("Create"));
+		}
+		position.requisitions.forEach((r) =>
+			frm.add_custom_button(__("Procurement Requisition {0}", [r.name]), () => frappe.set_route("Form", "Procurement Requisition", r.name), __("View"))
+		);
+		if (position.orders.length) {
+			frm.add_custom_button(
+				__("Purchase Orders"),
+				() => {
+					frappe.route_options = { name: ["in", position.orders] };
+					frappe.set_route("List", "Purchase Order");
+				},
+				__("View")
+			);
+		}
+		const waiting = position.requisitions.filter((r) => !r.approved);
+		if (waiting.length) {
+			frm.set_intro(
+				waiting.map((r) => __("Procurement Requisition {0}: {1}", [frappe.utils.escape_html(r.name), frappe.utils.escape_html(__(r.state))])).join("<br>"),
+				"orange"
+			);
+		}
+	});
+}
+
+function make_purchase_orders(frm) {
+	frappe
+		.call({ method: "project_management_muhick.muhick_procurement.doctype.supplier_evaluation.supplier_evaluation.make_purchase_orders", args: { evaluation: frm.doc.name }, freeze: true })
+		.then((r) => {
+			const orders = r.message || [];
+			if (orders.length === 1) {
+				frappe.set_route("Form", "Purchase Order", orders[0]);
+				return;
+			}
+			frm.refresh();
+			if (orders.length) {
+				frappe.msgprint({
+					title: __("Purchase Orders"),
+					indicator: "green",
+					message: orders.map((order) => frappe.utils.get_form_link("Purchase Order", order, true)).join("<br>"),
+				});
+			}
+		});
+}
 
 // a row from the server, without what made it that row
 function values_of(row) {

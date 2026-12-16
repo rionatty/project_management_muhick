@@ -3,10 +3,11 @@
 
 """Supplier Evaluation: the supplier chosen for each line of a request for quotation, from its quotations side by side as the
 comparison shows them, with the reason for choosing each supplier. The lowest valid price is chosen to start with. The
-Procurement Manager approves it once, or the General Manager for an administration purchase, and that approval is the
+Procurement Manager approves it once, or the Finance Manager for an administration purchase, and that approval is the
 supplier selection: each chosen quotation is approved with the lines chosen on it marked selected, and the Procurement
 Report of each material request behind it shows where every item stands. What a supplier quoted beyond the request, its
-transport say, comes with it while it supplies any line, so that it reaches the requisition and the order."""
+transport say, comes with it while it supplies any line, so that it reaches the requisition and the order. From the approved
+evaluation the requisition for its chosen lines is raised, and once that requisition is approved, its orders."""
 
 import frappe
 from frappe import _
@@ -268,3 +269,82 @@ def get_selection(request_for_quotation: str) -> dict:
 		},
 		"beyond": data.beyond,
 	}
+
+
+# ------------------------------------------------------------------ after the evaluation: the requisition, then the orders
+def _requisitions(doc) -> list:
+	"""The open requisitions taking the lines chosen on the evaluation, oldest first; a rejected one holds nothing."""
+	from project_management_muhick.muhick_procurement.doctype.procurement_requisition.procurement_requisition import _on_open_requisitions
+
+	names = set(_on_open_requisitions(doc.quotation_rows()).values())
+	return frappe.get_all(
+		"Procurement Requisition",
+		filters={"name": ("in", list(names) or [""])},
+		fields=["name", "docstatus", "workflow_state"],
+		order_by="creation asc",
+	)
+
+
+def _still_to_order(requisitions) -> bool:
+	approved = [r.name for r in requisitions if r.docstatus == 1]
+	return bool(approved) and bool(frappe.db.exists("Procurement Requisition Item", {"parent": ("in", approved), "purchase_order": ("is", "not set")}))
+
+
+@frappe.whitelist()
+def get_purchase_position(evaluation: str) -> dict:
+	"""Where the purchase stands after the evaluation: the quotations with lines chosen and on no requisition yet, the
+	requisitions taking its lines and how far their approval has gone, whether an approved one still has lines to order,
+	and the orders raised from them."""
+	doc = frappe.get_doc("Supplier Evaluation", evaluation)
+	doc.check_permission("read")
+	from project_management_muhick.muhick_procurement.doctype.procurement_requisition.procurement_requisition import _on_open_requisitions
+
+	taken = _on_open_requisitions(doc.quotation_rows())
+	free = sorted(
+		{
+			line.supplier_quotation
+			for line in doc.lines
+			if line.supplier_quotation and any(row and row not in taken for row in (line.supplier_quotation_items or "").split(","))
+		}
+	)
+	requisitions = _requisitions(doc)
+	approved = [r.name for r in requisitions if r.docstatus == 1]
+	return {
+		"quotations": free if doc.docstatus == 1 else [],
+		"requisitions": [
+			{"name": r.name, "approved": r.docstatus == 1, "state": r.workflow_state or (_("Approved") if r.docstatus == 1 else _("Draft"))}
+			for r in requisitions
+		],
+		"to_order": _still_to_order(requisitions),
+		"orders": frappe.get_all(
+			"Purchase Order",
+			filters={"muhick_procurement_requisition": ("in", approved or [""]), "docstatus": ("<", 2)},
+			pluck="name",
+			order_by="creation asc",
+		),
+	}
+
+
+@frappe.whitelist()
+def make_purchase_orders(evaluation: str) -> list:
+	"""The orders of the evaluation's suppliers, once the requisition taking its lines is approved: each approved
+	requisition's orders for its lines not yet ordered, as its own Create > Purchase Order raises them."""
+	from project_management_muhick.muhick_procurement.doctype.procurement_requisition.procurement_requisition import make_purchase_order
+
+	doc = frappe.get_doc("Supplier Evaluation", evaluation)
+	doc.check_permission("read")
+	frappe.has_permission("Purchase Order", "create", throw=True)
+	requisitions = _requisitions(doc)
+	approved = [r.name for r in requisitions if r.docstatus == 1]
+	if not approved:
+		waiting = ", ".join(f"{r.name} ({_(r.workflow_state or 'Draft')})" for r in requisitions)
+		if waiting:
+			frappe.throw(_("The requisition for this evaluation is not approved yet: {0}.").format(waiting))
+		frappe.throw(_("No procurement requisition has been raised for this evaluation yet."))
+	if not _still_to_order(requisitions):
+		frappe.throw(_("Every line of its approved requisitions is already ordered."))
+	orders = []
+	for name in approved:
+		if frappe.db.exists("Procurement Requisition Item", {"parent": name, "purchase_order": ("is", "not set")}):
+			orders += make_purchase_order(name)
+	return orders
