@@ -677,6 +677,19 @@ again: it only creates what is missing.
   (timesheets, activity types and costs, project types, project updates, settings and the standard
   project reports), so ERPNext's Projects icon is hidden while the app is installed. It comes back
   if the app is uninstalled; the standard workspace is still at /desk/projects.
+- **Each document on its module's menu.** The app's Muhick Projects menu lists every document and
+  report the app adds. Each one is also on the standard menu of the module its work belongs to,
+  after the entry it follows there. Buying has Supplier Evaluation, Procurement Report and
+  Procurement Requisition after Supplier Quotation, Consignment Tracking and Specification Change
+  Request after Purchase Order, Supplier Selection Reasons in its set-up, and the procurement
+  reports and plans with its reports. Payments, Invoicing, Financial Reports, Banking and Taxes have
+  the funds, payables, finance and withholding records. Stock has stationery issues and the named
+  landed costs, Expenses the reimbursement claims and the fleet, and Assets facility maintenance and
+  service contracts. CRM has the sales documents, Users the Role Permission Matrix and ERPNext
+  Settings the Muhick Settings. The projects module's own documents stay on the Muhick Projects
+  menu, which stands in for the standard Projects one. The entries are put back after every migrate,
+  since a menu is rewritten when its app updates it, and onto copies of a menu users made their
+  own. Uninstalling takes them off (`MENU_ITEMS` in `setup/menus.py`).
 - **No notes from other apps.** Descriptions that other apps on the site put on their fields about
   things the business does not use (such as the Sales Pro mobile app) are blanked on every migrate
   (`FOREIGN_DESCRIPTIONS` in `setup/custom_fields.py`).
@@ -742,7 +755,7 @@ again: it only creates what is missing.
 project_management_muhick/
   hooks.py                 document events, scheduled jobs, form scripts
   install.py               after_install / after_migrate
-  setup/                   roles, custom fields, workflows, starting data
+  setup/                   roles, custom fields, workflows, starting data, the entries on standard menus
   overrides/               hooks on standard ERPNext documents
   utils/calc.py            business rules with no framework dependency (unit tested)
   utils/approval.py        approval alerts, turnaround log, approval routes

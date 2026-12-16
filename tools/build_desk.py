@@ -44,13 +44,14 @@ CARDS = [
 	("Budget and Cost Control", [
 		("Project Budget", "Project Budget", D), ("Budget Revision / Cost Control Sheet", "Project Budget Revision", D),
 		("Material Request", "Material Request", D), ("Cash Requisition", "Project Requisition", D),
-		("Budget Cash Plan", "Budget Cash Plan", R),
+		("Budget Cash Plan", "Budget Cash Plan", R), ("Project Accountability", "Project Accountability", R),
 	]),
 	("Procurement", [
 		("Supplier Quotation", "Supplier Quotation", D), ("Supplier Evaluation", "Supplier Evaluation", D),
 		("Procurement Report", "Procurement Report", D), ("Procurement Requisition", "Procurement Requisition", D),
 		("Purchase Order", "Purchase Order", D), ("Goods Received Note", "Purchase Receipt", D),
 		("Consignment Tracking", "Import Shipment", D), ("Locations", "Location", D), ("Specification Change Request", "Specification Change Request", D),
+		("Supplier Selection Reasons", "Supplier Selection Reason", D),
 	]),
 	("Payments and Claims", [
 		("Payment Plan", "Payment Plan", D), ("Expense Claim", "Reimbursement Claim", D),
@@ -62,7 +63,8 @@ CARDS = [
 	]),
 	("Labour and Subcontracts", [
 		("Labour Schedule", "Labour Schedule", D), ("Casual Sheet", "Casual Sheet", D), ("Subcontract RFQ", "Subcontract RFQ", D),
-		("Subcontract Agreement", "Subcontract Agreement", D), ("Service Receipt Note", "Service Receipt Note", D),
+		("Subcontract Agreement", "Subcontract Agreement", D), ("Subcontract Advance", "Subcontract Advance", D),
+		("Service Receipt Note", "Service Receipt Note", D),
 	]),
 	("Claims and Completion", [
 		("Claim / Service Delivery Note", "Project Claim", D), ("Variation Order", "Project Variation Order", D),
@@ -99,10 +101,13 @@ CARDS = [
 	("Procurement and Finance Reports", [
 		("Project Procurement Status", "Project Procurement Status", R), ("Item Price Trend", "Item Price Trend", R),
 		("Freight Forwarder Performance", "Freight Forwarder Performance", R),
-		("Resource Envelope", "Resource Envelope", R), ("Bank Facility Utilisation", "Bank Facility Utilisation", R),
-		("Payment Plan Execution", "Payment Plan Execution", R), ("Withholding Tax Register", "Withholding Tax Register", R),
-		("Payables Sheet", "Payables Sheet", R), ("Milestone Funds", "Milestone Funds", R), ("Milestone Funds Statement", "Milestone Funds Statement", R),
-		("Finance Summary", "Finance Summary", R),
+		("Resource Envelope", "Resource Envelope", R), ("Funds Needed by Project", "Funds Needed by Project", R),
+		("Project Funds Statement", "Project Funds Statement", R), ("Resource Allocation Register", "Resource Allocation Register", R),
+		("Bank Facility Utilisation", "Bank Facility Utilisation", R), ("Payment Plan Execution", "Payment Plan Execution", R),
+		("Staff Cash Held", "Staff Cash Held", R), ("Withholding Tax Register", "Withholding Tax Register", R),
+		("Withholding Tax Check", "Withholding Tax Check", R), ("Payables Sheet", "Payables Sheet", R), ("Milestone Funds", "Milestone Funds", R),
+		("Milestone Funds Statement", "Milestone Funds Statement", R), ("Finance Summary", "Finance Summary", R),
+		("Cash Forecast", "Cash Forecast", R), ("Finance Exceptions", "Finance Exceptions", R),
 	]),
 	("Controls", [
 		("Pending Approvals", "Pending Approvals", R), ("Three Way Match Exceptions", "Three Way Match Exceptions", R),

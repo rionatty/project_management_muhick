@@ -186,7 +186,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Procurement",
-   "link_count": 6,
+   "link_count": 10,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -285,6 +285,17 @@
    "label": "Specification Change Request",
    "link_count": 0,
    "link_to": "Specification Change Request",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Supplier Selection Reasons",
+   "link_count": 0,
+   "link_to": "Supplier Selection Reason",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -973,7 +984,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Procurement and Finance Reports",
-   "link_count": 15,
+   "link_count": 18,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -1102,6 +1113,17 @@
    "dependencies": "",
    "hidden": 0,
    "is_query_report": 1,
+   "label": "Withholding Tax Check",
+   "link_count": 0,
+   "link_to": "Withholding Tax Check",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
    "label": "Payables Sheet",
    "link_count": 0,
    "link_to": "Payables Sheet",
@@ -1138,6 +1160,28 @@
    "label": "Finance Summary",
    "link_count": 0,
    "link_to": "Finance Summary",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Cash Forecast",
+   "link_count": 0,
+   "link_to": "Cash Forecast",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Finance Exceptions",
+   "link_count": 0,
+   "link_to": "Finance Exceptions",
    "link_type": "Report",
    "onboard": 0,
    "type": "Link"
@@ -1398,7 +1442,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-15 10:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Muhick Projects",
