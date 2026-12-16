@@ -215,7 +215,9 @@ and certificates, retention, payments and the controls around them.
   every choice at once; for an administration purchase the Administration Manager sends it to the Finance Manager.
   Approval approves the chosen quotations and marks the lines chosen on them. Quotations no longer go for approval one
   by one and need no justification of their own; a quotation must answer a request for quotation to be chosen, and is
-  submitted only with the supplier's copy attached, scanned or as received.
+  submitted only with the supplier's copy attached, scanned or as received. An approved evaluation raises the requisition
+  for its chosen lines (Create > Procurement Requisition) and, once that requisition is approved, its purchase orders
+  (Create > Purchase Order); until then it shows where the requisition's approval stands.
 - Procurement Report, one per material request (View on the request, or made when an evaluation of its items is
   approved): every item on one page, with the supplier chosen, rate and amount in the company's currency, lead time,
   validity and where it stands: Not Sent for Quotation, Sent for Quotation, Quotations Received, Under Evaluation, No
