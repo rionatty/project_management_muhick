@@ -1,0 +1,160 @@
+{#- The delivery note the client signs for what was delivered, in the house colours (navy, with the mint-to-blue stripe).
+    For a project of supply and installation it is the delivery and installation note: under the goods, the installation
+    the client accepts. A return is the note of what came back. -#}
+{%- from "templates/print_formats/standard_macros.html" import add_header with context -%}
+{%- macro day(value) -%}{{ frappe.utils.format_date(value, "dd MMMM yyyy") if value else "" }}{%- endmacro -%}
+{%- macro number(value) -%}{{ ("%.3f" | format(value or 0)).rstrip("0").rstrip(".") }}{%- endmacro -%}
+{%- macro signature(role, name="") -%}
+<td class="signer">
+	<div class="role">{{ role }}</div>
+	<table class="sign">
+		<tr><td class="label">{{ _("Name") }}</td><td class="line">{{ name }}</td></tr>
+		<tr><td class="label">{{ _("Signature") }}</td><td class="line"></td></tr>
+		<tr><td class="label">{{ _("Date") }}</td><td class="line"></td></tr>
+	</table>
+</td>
+{%- endmacro -%}
+{%- set items = doc.get("items") or [] -%}
+{%- set named = items | map(attribute="project") | select | list -%}
+{%- set project_id = doc.project or (named[0] if named else None) -%}
+{%- set project = frappe.db.get_value("Project", project_id, ["project_name", "muhick_project_category"], as_dict=True) if project_id else None -%}
+{%- set installs = not doc.is_return and project and project.muhick_project_category == "Supply and Install" -%}
+{%- set title = _("Return Note") if doc.is_return else (_("Delivery and Installation Note") if installs else _("Delivery Note")) -%}
+{%- set orders = items | map(attribute="against_sales_order") | select | unique | list -%}
+{%- set address = doc.shipping_address or doc.address_display or "" -%}
+{%- set prepared_by = frappe.get_fullname(doc.owner) if doc.owner else "" -%}
+
+<style>
+	.muhick-delivery { font-size: 11px; color: #1d2340; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+	.muhick-delivery table { width: 100%; border-collapse: collapse; }
+	.print-format .muhick-delivery td, .print-format .muhick-delivery th { padding: 4px 6px !important; }
+	.muhick-delivery table.band td { background: #0f1a4a; color: #ffffff; }
+	.print-format .muhick-delivery table.band td { padding: 10px 12px !important; vertical-align: middle !important; }
+	.muhick-delivery .title { font-size: 17px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; }
+	.muhick-delivery .number { text-align: right; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+	.muhick-delivery .number b { font-size: 13px; letter-spacing: 0; text-transform: none; }
+	.muhick-delivery .stripe { height: 4px; background: #0b4ff3; background: -webkit-linear-gradient(left, #00d9a3, #09b2fe, #0b4ff3); background: linear-gradient(to right, #00d9a3, #09b2fe, #0b4ff3); }
+	.muhick-delivery .stripe.end { margin-top: 16px; height: 3px; }
+	.muhick-delivery table.facts { margin: 12px 0; }
+	.print-format .muhick-delivery table.facts > tbody > tr > td { vertical-align: top !important; }
+	.muhick-delivery td.to { width: 52%; border-left: 4px solid #00d9a3; background: #effaf6; }
+	.print-format .muhick-delivery td.to { padding: 8px 12px !important; }
+	.muhick-delivery .caption { color: #5a6485; font-size: 9.5px; letter-spacing: 1.5px; text-transform: uppercase; }
+	.muhick-delivery .client { margin-top: 3px; font-size: 13px; font-weight: bold; color: #0f1a4a; }
+	.muhick-delivery .address, .muhick-delivery .muted { margin-top: 3px; color: #5a6485; }
+	.print-format .muhick-delivery td.refs { padding: 0 0 0 14px !important; }
+	.print-format .muhick-delivery table.refs td { padding: 2px 4px !important; border-bottom: 1px solid #e4e9f5; }
+	.muhick-delivery table.refs td.label { width: 40%; color: #5a6485; }
+	.muhick-delivery table.lines thead { display: table-header-group; }
+	.muhick-delivery table.lines tr { page-break-inside: avoid; }
+	.muhick-delivery table.lines th { background: #0f1a4a; color: #ffffff; font-size: 9.5px; font-weight: bold; border: 1px solid #0f1a4a; text-align: left; letter-spacing: 0.5px; }
+	.print-format .muhick-delivery table.lines th { vertical-align: middle !important; }
+	.muhick-delivery table.lines th.quantity { background: #0b4ff3; border-color: #0b4ff3; }
+	.muhick-delivery table.lines td { border: 1px solid #c9d3ea; }
+	.muhick-delivery table.lines .centre { text-align: center; }
+	.muhick-delivery table.lines tr.alt td { background: #f7f9fe; }
+	.muhick-delivery table.lines td.quantity { background: #eef3fe; font-weight: bold; color: #0f1a4a; }
+	.muhick-delivery table.lines tr.alt td.quantity { background: #e4ecfd; }
+	.muhick-delivery .strong { font-weight: bold; color: #0f1a4a; }
+	.muhick-delivery small.under { color: #5a6485; }
+	.muhick-delivery .instructions { margin-top: 10px; padding: 6px 10px; border-left: 4px solid #09b2fe; background: #f7f9fe; }
+	.muhick-delivery .section { margin-top: 18px; padding: 5px 10px; background: #effaf6; border-left: 4px solid #00d9a3; color: #0f1a4a; font-size: 10px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; }
+	.muhick-delivery .statement { margin: 8px 0 0; }
+	.muhick-delivery table.signatures { margin-top: 18px; page-break-inside: avoid; }
+	.muhick-delivery td.signer { width: 33%; vertical-align: top; }
+	.print-format .muhick-delivery td.signer { padding: 0 12px 0 0 !important; }
+	.muhick-delivery .role { color: #0f1a4a; font-size: 9.5px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; border-bottom: 2px solid #0b4ff3; padding-bottom: 3px; }
+	.print-format .muhick-delivery table.sign td { padding: 9px 4px 2px 0 !important; vertical-align: bottom !important; }
+	.muhick-delivery table.sign td.label { width: 30%; color: #5a6485; }
+	.muhick-delivery table.sign td.line { border-bottom: 1px solid #8b95b5; }
+	.muhick-delivery .stamp { margin-top: 8px; height: 62px; border: 1px dashed #8b95b5; }
+</style>
+
+<div class="muhick-delivery">
+	{{ add_header(1, 1, doc, letter_head, no_letterhead, footer, print_settings, "<span></span>") }}
+	<table class="band">
+		<tr>
+			<td class="title">{{ title }}</td>
+			<td class="number">{{ _("Number") }}<br><b>{{ doc.name }}</b></td>
+		</tr>
+	</table>
+	<div class="stripe"></div>
+
+	<table class="facts">
+		<tr>
+			<td class="to">
+				<div class="caption">{{ _("Returned By") if doc.is_return else _("Delivered To") }}</div>
+				<div class="client">{{ doc.customer_name or doc.customer or "" }}</div>
+				{%- if address %}<div class="address">{{ address }}</div>{% endif %}
+				{%- if doc.contact_display or doc.contact_mobile %}<div class="muted">{{ [doc.contact_display, doc.contact_mobile] | select | join(", ") }}</div>{% endif %}
+			</td>
+			<td class="refs">
+				<table class="refs">
+					<tr><td class="label">{{ _("Date") }}</td><td>{{ day(doc.posting_date) }}</td></tr>
+					{%- if project %}<tr><td class="label">{{ _("Project") }}</td><td>{{ project.project_name or project_id }}</td></tr>{% endif %}
+					{%- if doc.po_no %}<tr><td class="label">{{ _("Client's Order No.") }}</td><td>{{ doc.po_no }}</td></tr>{% endif %}
+					{%- if orders %}<tr><td class="label">{{ _("Sales Order") }}</td><td>{{ orders | join(", ") }}</td></tr>{% endif %}
+					{%- if doc.is_return and doc.return_against %}<tr><td class="label">{{ _("Delivery Note") }}</td><td>{{ doc.return_against }}</td></tr>{% endif %}
+					{%- if doc.vehicle_no %}<tr><td class="label">{{ _("Vehicle") }}</td><td>{{ doc.vehicle_no }}</td></tr>{% endif %}
+					{%- if doc.driver_name %}<tr><td class="label">{{ _("Driver") }}</td><td>{{ doc.driver_name }}</td></tr>{% endif %}
+				</table>
+			</td>
+		</tr>
+	</table>
+
+	<table class="lines">
+		<thead>
+			<tr>
+				<th class="centre" style="width: 6%">{{ _("No.") }}</th>
+				<th>{{ _("Item") }}</th>
+				<th class="centre" style="width: 12%">{{ _("Unit") }}</th>
+				<th class="centre quantity" style="width: 12%">{{ _("Quantity") }}</th>
+				<th style="width: 26%">{{ _("Remarks") }}</th>
+			</tr>
+		</thead>
+		<tbody>
+			{%- for row in items %}
+			<tr{% if loop.index is even %} class="alt"{% endif %}>
+				<td class="centre">{{ loop.index }}</td>
+				<td>
+					<span class="strong">{{ row.item_name or row.item_code or "" }}</span>
+					{%- if row.item_code and row.item_name and row.item_code != row.item_name %}<br><small class="under">{{ row.item_code }}</small>{% endif %}
+					{%- if row.serial_no %}<br><small class="under">{{ _("Serial No.") }}: {{ row.serial_no | replace("\n", ", ") }}</small>{% endif %}
+				</td>
+				<td class="centre">{{ row.uom or row.stock_uom or "" }}</td>
+				<td class="centre quantity">{{ number((row.qty or 0) | abs) }}</td>
+				<td></td>
+			</tr>
+			{%- endfor %}
+		</tbody>
+	</table>
+	{%- if doc.instructions %}
+	<div class="instructions"><b>{{ _("Instructions") }}:</b> {{ doc.instructions }}</div>
+	{%- endif %}
+
+	<table class="signatures">
+		<tr>
+			{{ signature(_("Prepared By"), prepared_by) }}
+			{%- if doc.is_return %}
+			{{ signature(_("Returned By (Client)")) }}
+			{{ signature(_("Received By (Stores)")) }}
+			{%- else %}
+			{{ signature(_("Delivered By"), doc.driver_name or "") }}
+			{{ signature(_("Received By (Client)")) }}
+			{%- endif %}
+		</tr>
+	</table>
+
+	{%- if installs %}
+	<div class="section">{{ _("Installation") }}</div>
+	<p class="statement">{{ _("The goods above were installed, tested and handed over in working order.") }}</p>
+	<table class="signatures">
+		<tr>
+			{{ signature(_("Installed By")) }}
+			{{ signature(_("Installation Accepted By (Client)")) }}
+			<td class="signer"><div class="role">{{ _("Client's Stamp") }}</div><div class="stamp"></div></td>
+		</tr>
+	</table>
+	{%- endif %}
+	<div class="stripe end"></div>
+</div>

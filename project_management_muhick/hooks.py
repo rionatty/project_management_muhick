@@ -89,6 +89,12 @@ override_whitelisted_methods = {
 	"stock_addon.stock_addon.doctype.landed_cost_voucher.landed_cost_voucher.get_landed_cost_defaults": "project_management_muhick.muhick_finance.doctype.landed_cost_expense.landed_cost_expense.get_landed_cost_defaults",
 }
 
+# goods a delivery note takes to a project post to the project's work in progress, an asset, where the standard allows
+# only a profit and loss account
+extend_doctype_class = {
+	"Delivery Note": "project_management_muhick.muhick_finance.project_wip.DeliveryNoteWIP",
+}
+
 # Document events
 # ---------------
 
@@ -173,6 +179,8 @@ doc_events = {
 		"on_cancel": ["project_management_muhick.overrides.accounts.on_cancel_journal_entry", _track],
 		"on_trash": "project_management_muhick.muhick_finance.doctype.payment_plan.payment_plan.payment_deleted",
 	},
+	# every posting to the project work in progress account names its project
+	"GL Entry": {"validate": "project_management_muhick.muhick_finance.project_wip.validate_gl_entry"},
 	"Purchase Invoice": {
 		"before_insert": "project_management_muhick.overrides.buying.before_insert_purchase_invoice",
 		"before_validate": "project_management_muhick.overrides.buying.before_validate_purchase_invoice",
@@ -196,12 +204,14 @@ doc_events = {
 	"Stock Entry": {
 		"before_validate": "project_management_muhick.overrides.stock.before_validate_stock_entry",
 		"validate": "project_management_muhick.overrides.stock.validate_stock_entry",
+		"before_submit": "project_management_muhick.overrides.stock.before_submit_stock_entry",
 		"on_update": _track,
 		"on_submit": ["project_management_muhick.overrides.stock.refresh_budgets", _track, _boq],
 		"on_cancel": ["project_management_muhick.overrides.stock.refresh_budgets", _track, _boq],
 	},
 	"Delivery Note": {
 		"validate": "project_management_muhick.overrides.stock.validate_delivery_note",
+		"before_submit": "project_management_muhick.overrides.stock.before_submit_delivery_note",
 		**_approval_events,
 	},
 	"Warehouse": {

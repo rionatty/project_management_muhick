@@ -361,10 +361,21 @@ CUSTOM_FIELDS = {
 		dict(fieldname="muhick_requisition_type", label="Requisition Type", fieldtype="Link", options="DocType", hidden=1, read_only=1, no_copy=1, insert_after="muhick_payment_plan_line"),
 		dict(fieldname="muhick_requisition", label="Requisition", fieldtype="Dynamic Link", options="muhick_requisition_type", read_only=1, no_copy=1, depends_on="muhick_requisition", insert_after="muhick_requisition_type"),
 		dict(fieldname="muhick_requisition_step", label="Requisition Step", fieldtype="Data", read_only=1, no_copy=1, depends_on="muhick_requisition", insert_after="muhick_requisition"),
+		# the invoice whose project's work in progress this entry took to cost of sales
+		_ro("muhick_sales_invoice", "Sales Invoice", "Link", options="Sales Invoice", depends_on="muhick_sales_invoice", insert_after="muhick_requisition_step"),
 	],
 	# the account people's cash is held on until they account for it, each under their own name as its party
 	"Company": [
 		dict(fieldname="muhick_staff_advance_account", label="Staff Advance Account", fieldtype="Link", options="Account", insert_after="default_payable_account"),
+		# what is issued or delivered to a project, held until the project is invoiced
+		dict(
+			fieldname="muhick_project_wip_account",
+			label="Project WIP Account",
+			fieldtype="Link",
+			options="Account",
+			insert_after="default_expense_account",
+			link_filters=json.dumps([["Account", "company", "=", "eval:doc.name"], ["Account", "root_type", "=", "Asset"], ["Account", "is_group", "=", 0]]),
+		),
 	],
 	"Lead": [
 		# the lead's own Email belongs to its contact person; the organisation has its own
@@ -732,6 +743,7 @@ PROPERTY_SETTERS = (
 	("Quotation", None, "default_print_format", "Muhick Quotation", "Data"),
 	("Purchase Order", None, "default_print_format", "Muhick LPO", "Data"),
 	("Request for Quotation", None, "default_print_format", "Muhick RFQ", "Data"),
+	("Delivery Note", None, "default_print_format", "Muhick Delivery Note", "Data"),
 	("Opportunity", "base_opportunity_amount", "label", "Bid Price (Company Currency)", "Data"),
 	("Opportunity", "organization_details_section", "label", "Organisation", "Data"),
 	("Opportunity", "market_segment", "label", "Sector", "Data"),

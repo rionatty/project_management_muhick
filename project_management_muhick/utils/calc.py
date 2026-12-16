@@ -269,6 +269,17 @@ def paid_share(total, outstanding) -> float:
 	return min(max((total - _f(outstanding)) / total, 0.0), 1.0)
 
 
+def unbilled_delivery_cost(cost, amount, billed_amount, stock_qty=0, returned_qty=0) -> float:
+	"""Cost of what is left to bill on a delivered line: of the share the client kept (not returned), the share not billed
+	yet, at what the line's goods cost. A line with no price has nothing to bill."""
+	cost, amount = _f(cost), _f(amount)
+	if cost <= 0 or amount <= 0:
+		return 0.0
+	stock_qty = _f(stock_qty)
+	kept = max(stock_qty - _f(returned_qty), 0) / stock_qty if stock_qty > 0 else 1.0
+	return cost * max(kept - _f(billed_amount) / amount, 0.0)
+
+
 # ------------------------------------------------------------------ accountability
 def accountability_position(issued, spent, returned=0) -> dict:
 	"""Who owes whom after a cash advance is accounted for.

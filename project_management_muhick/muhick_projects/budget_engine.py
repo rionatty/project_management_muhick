@@ -29,8 +29,9 @@ from project_management_muhick.utils import calc
 from project_management_muhick.utils.common import setting, user_has_any_role
 
 UNALLOCATED = ""
-# journal entries counted through the documents that made them (requisitions, payment plans, expense claims)
-OWN_JOURNALS = ("muhick_requisition", "muhick_payment_plan", "muhick_reimbursement_claim")
+# journal entries counted through the documents that made them (requisitions, payment plans, expense claims), and the
+# cost of sales an invoice takes out of a project's work in progress, counted when the material went to the project
+OWN_JOURNALS = ("muhick_requisition", "muhick_payment_plan", "muhick_reimbursement_claim", "muhick_sales_invoice")
 # journal entries that are not a cost of the project: equipment is charged by its hire, opening figures are on the budget
 NOT_PROJECT_COST = ("Depreciation Entry", "Asset Disposal", "Exchange Rate Revaluation", "Exchange Gain Or Loss", "Opening Entry")
 # the stock add-on's link from the charge invoices it makes to their landed cost voucher, where that app is installed
@@ -515,7 +516,8 @@ def _journal_costs(project, pos):
 	"""Costs Finance posts to the project by journal entry (payroll, insurance, permits, accruals), under the cost code of
 	the expense account posted to, else outside the budgeted cost codes. Paid when the entry posts to a bank or cash
 	account. Entries this app makes for requisitions, payment plans and expense claims are counted through those
-	documents, and depreciation, exchange differences and opening entries are not costs of the project."""
+	documents, the cost of sales an invoice takes out of work in progress was counted when the material was issued or
+	delivered, and depreciation, exchange differences and opening entries are not costs of the project."""
 	meta = frappe.get_meta("Journal Entry")
 	own = "".join(f" and ifnull(je.{field}, '') = ''" for field in OWN_JOURNALS if meta.has_field(field))
 	rows = frappe.db.sql(

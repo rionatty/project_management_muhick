@@ -1,12 +1,13 @@
 # Copyright (c) 2026, CyveTech and contributors
 # For license information, please see license.txt
 
-"""Stock Entry, Delivery Note and Warehouse hooks: site stores, quarantine, client-owned stock and store
-charges."""
+"""Stock Entry, Delivery Note and Warehouse hooks: site stores, quarantine, client-owned stock, store charges and a
+project's work in progress."""
 
 import frappe
 from frappe import _
 
+from project_management_muhick.muhick_finance import project_wip
 from project_management_muhick.muhick_projects import budget_engine
 from project_management_muhick.utils.common import get_settings, user_has_any_role
 
@@ -68,6 +69,10 @@ def validate_stock_entry(doc, method=None):
 			row.muhick_charge_to_project = int(
 				bool(project) and not bought_for_project and _is_company_stock(origin or row.s_warehouse)
 			)
+
+
+def before_submit_stock_entry(doc, method=None):
+	project_wip.hold_issues(doc)
 
 
 def _approval_route(doc) -> str:
@@ -163,6 +168,10 @@ def _block_quarantine(doc, moves):
 
 def validate_delivery_note(doc, method=None):
 	_block_quarantine(doc, [(row.warehouse, None) for row in doc.items])
+
+
+def before_submit_delivery_note(doc, method=None):
+	project_wip.hold_deliveries(doc)
 
 
 # ------------------------------------------------------------------ Warehouse

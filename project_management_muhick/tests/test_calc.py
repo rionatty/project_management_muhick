@@ -170,6 +170,28 @@ class TestCostLines(unittest.TestCase):
 		self.assertEqual(calc.paid_share(0, 0), 0.0)
 
 
+class TestWorkInProgress(unittest.TestCase):
+	def test_a_delivery_not_billed_keeps_its_whole_cost(self):
+		self.assertEqual(calc.unbilled_delivery_cost(1_000, 1_500, 0, 10), 1_000)
+
+	def test_a_billed_share_leaves_the_rest(self):
+		# 4 of 10 billed: the cost of the other 6 waits
+		self.assertAlmostEqual(calc.unbilled_delivery_cost(1_000, 1_500, 600, 10), 600)
+
+	def test_fully_billed_leaves_nothing(self):
+		self.assertEqual(calc.unbilled_delivery_cost(1_000, 1_500, 1_500, 10), 0)
+		self.assertEqual(calc.unbilled_delivery_cost(1_000, 1_500, 1_800, 10), 0)
+
+	def test_returned_goods_are_not_waiting_to_be_billed(self):
+		# 10 delivered, 2 back, 8 billed: nothing left; 10 delivered, 2 back, 4 billed: the cost of 4 waits
+		self.assertEqual(calc.unbilled_delivery_cost(1_000, 1_500, 1_200, 10, 2), 0)
+		self.assertAlmostEqual(calc.unbilled_delivery_cost(1_000, 1_500, 600, 10, 2), 400)
+
+	def test_a_line_with_no_price_or_cost_waits_for_nothing(self):
+		self.assertEqual(calc.unbilled_delivery_cost(1_000, 0, 0, 10), 0)
+		self.assertEqual(calc.unbilled_delivery_cost(0, 1_500, 0, 10), 0)
+
+
 class TestAccountability(unittest.TestCase):
 	def test_issued_more_than_spent_returns_balance(self):
 		# the requester returns what was not spent

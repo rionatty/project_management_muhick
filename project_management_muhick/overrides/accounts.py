@@ -8,7 +8,7 @@ from frappe import _
 from frappe.utils import flt, fmt_money
 
 from project_management_muhick.muhick_controls import matching, sod
-from project_management_muhick.muhick_finance import cash_requisition, funds, milestone_funds
+from project_management_muhick.muhick_finance import cash_requisition, funds, milestone_funds, project_wip
 from project_management_muhick.muhick_projects import budget_engine
 from project_management_muhick.muhick_finance.doctype.payment_plan import payment_plan
 from project_management_muhick.muhick_finance.doctype.reimbursement_claim import reimbursement_claim
@@ -201,9 +201,11 @@ def on_submit_sales_invoice(doc, method=None):
 		frappe.db.set_value("Project Claim", claim, {"status": "Invoiced", "sales_invoice": doc.name})
 	if doc.get("muhick_retention_release"):
 		frappe.db.set_value("Retention Release", doc.muhick_retention_release, "sales_invoice", doc.name)
+	project_wip.release_on_invoice(doc)
 
 
 def on_cancel_sales_invoice(doc, method=None):
+	project_wip.cancel_release(doc)
 	claim = doc.get("muhick_project_claim")
 	if claim and frappe.db.get_value("Project Claim", claim, "sales_invoice") == doc.name:
 		frappe.db.set_value("Project Claim", claim, {"status": "Certified", "sales_invoice": None})

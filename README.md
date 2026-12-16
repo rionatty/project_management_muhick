@@ -272,6 +272,14 @@ and certificates, retention, payments and the controls around them.
   voucher and drops the lines left unpriced when it is saved, and takes the accounts ticked Landed Cost Account on
   the chart while the list has none of the company's.
 - A site store per project; approvals for returns from site, disposals, deliveries and customer returns.
+- A project's work in progress: material issued to a project (Material Issue) and goods delivered for it (Delivery
+  Note) post to the Company's Project WIP Account under the project, not to an expense. A disposal keeps its own
+  account, and goods delivered on an invoice already are a cost at once. Each invoice of the project moves what the
+  project holds there to the Default Cost of Goods Sold Account on the invoice's date, by a journal entry naming the
+  invoice, but for goods on delivery notes not billed yet, which wait for their own invoice. Cancelling the invoice
+  cancels that entry. Every posting to the account names its project.
+- The delivery note prints in the house colours, and as the Delivery and Installation Note on a Supply and Install
+  project, with the installation the client accepts under the goods.
 
 **Finance and controls**
 
@@ -633,6 +641,8 @@ again: it only creates what is missing.
    - Approvals: limits by value and risk, allowed hours per approval step, escalation role.
    - Controls and Procurement and Payments: each control is Off, Warn or Block. They start on Warn.
    - On the Company, set Staff Advance Account. Give each person who takes cash an Employee record, with their user on it.
+   - On the Company, set Project WIP Account (an asset account, not a stock account) under Default Cost of Goods Sold
+     Account. Material issued or delivered to a project is held there, and stops until it is set.
    - Procurement and Payments: Approved Purchase Order to the Supplier is Email or Print Only. Email goes
      to real addresses as soon as outgoing email is set up, so use Print Only while testing with real
      suppliers.
