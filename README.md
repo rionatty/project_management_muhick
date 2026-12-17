@@ -287,6 +287,9 @@ and certificates, retention, payments and the controls around them.
   voucher and drops the lines left unpriced when it is saved, and takes the accounts ticked Landed Cost Account on
   the chart while the list has none of the company's.
 - A site store per project; approvals for returns from site, disposals, deliveries and customer returns.
+- Material used on site is a Material Issue out of the site store. Create > Material Issue on the project, or on a
+  milestone, opens one with the company, the project, its site store and the milestone filled in; it is offered to
+  those who may make a stock entry.
 - A project's work in progress: material issued to a project (Material Issue) and goods delivered for it (Delivery
   Note) post to the Company's Project WIP Account under the project, not to an expense. A disposal keeps its own
   account, and goods delivered on an invoice already are a cost at once. Each invoice of the project moves what the
@@ -512,7 +515,8 @@ and certificates, retention, payments and the controls around them.
   expense claims for the project, on its header or a line, are listed beside the add-on's own. A comment entered from
   the report goes on the document's timeline and shows beside its own remarks.
 - Project Material Consumption shows quantities to one decimal and, against each item, the requests that went over
-  budget or outside the current phase, with their justification.
+  budget or outside the current phase, with their justification. Delivered to Client is what the client took on the
+  project's delivery notes, less returns, so a supply project's goods show as handed over rather than unused.
 - Funds are told project by project from the postings on the bank and cash accounts, so they add up to what the banks
   hold. Resource Envelope shows each project's money, by account if wanted, Funds Needed by Project what each needs
   month by month against what it has, Project Funds Statement every movement of one project's money, and Resource

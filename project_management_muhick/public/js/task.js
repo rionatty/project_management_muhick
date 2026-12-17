@@ -22,6 +22,10 @@ frappe.ui.form.on("Task", {
 				),
 			__("Create")
 		);
+		// material used on the milestone, for those who issue stock
+		if (frappe.model.can_create("Stock Entry") && frm.doc.status !== "Cancelled") {
+			frm.add_custom_button(__("Material Issue"), () => new_material_issue(frm.doc.project, frm.doc.name), __("Create"));
+		}
 		// a claim is the project's draft invoice of the milestone's BOQ lines; a section is no milestone
 		if (frm.doc.parent_task) {
 			return;
@@ -96,6 +100,23 @@ function new_claim(project, phase) {
 			company: message.company,
 			project: project,
 			muhick_phase: phase || "",
+		});
+	});
+}
+
+// material used on the milestone the task sits under: a Material Issue out of the project's site store. The store is put
+// on the new entry itself: a value handed to a new form does not reach a field that is not copied, and the source store
+// is one
+function new_material_issue(project, task) {
+	Promise.all([
+		frappe.db.get_value("Project", project, ["company", "muhick_site_warehouse"]),
+		frappe.xcall("project_management_muhick.overrides.task.get_milestone", { task: task }),
+	]).then(([{ message }, milestone]) => {
+		const values = { stock_entry_type: "Material Issue", company: message.company, project: project, muhick_phase: milestone };
+		frappe.new_doc("Stock Entry", values, (doc) => {
+			if (message.muhick_site_warehouse) {
+				doc.from_warehouse = message.muhick_site_warehouse;
+			}
 		});
 	});
 }

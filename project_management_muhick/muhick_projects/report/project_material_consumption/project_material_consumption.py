@@ -2,9 +2,9 @@
 # For license information, please see license.txt
 
 """For one project, item by item: budgeted, requested, ordered, received, moved to site,
-consumed, returned and still in the site store. Answers "was everything supplied to this
-project used there?" from the system instead of from memory. "In Site Store" is the book
-balance: compare it with a physical count to find losses."""
+consumed, delivered to the client, returned and still in the site store. Answers "was everything
+supplied to this project used there or handed over?" from the system instead of from memory.
+"In Site Store" is the book balance: compare it with a physical count to find losses."""
 
 from collections import defaultdict
 
@@ -21,6 +21,7 @@ QUANTITIES = [
 	("received_qty", "Received"),
 	("to_site_qty", "Moved to Site"),
 	("consumed_qty", "Consumed"),
+	("delivered_qty", "Delivered to Client"),
 	("returned_qty", "Returned from Site"),
 	("site_balance", "In Site Store"),
 ]
@@ -88,6 +89,16 @@ def execute(filters=None):
 	consumed = "se.purpose = 'Material Issue' and ifnull(nullif(d.project, ''), se.project) = %(project)s"
 	add("consumed_qty", stock_entry.format(condition=consumed))
 	add("consumed_value", stock_entry.format(condition=consumed), "amount")
+	# what the client took on the project's delivery notes, less what came back on their returns; a delivery to a
+	# company of the group moves stock, it hands nothing over
+	add(
+		"delivered_qty",
+		"""select i.item_code, sum(i.stock_qty) as qty from `tabDelivery Note Item` i
+		inner join `tabDelivery Note` dn on dn.name = i.parent
+		where dn.docstatus = 1 and ifnull(dn.is_internal_customer, 0) = 0
+			and ifnull(nullif(i.project, ''), dn.project) = %(project)s
+		group by i.item_code""",
+	)
 	# the requests that went beyond the budget or outside the current phase, with why, under each item they asked for
 	deviations = defaultdict(dict)
 	for r in frappe.db.sql(

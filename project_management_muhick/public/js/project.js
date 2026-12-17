@@ -62,6 +62,10 @@ frappe.ui.form.on("Project", {
 				muhick_project: frm.doc.name,
 				muhick_request_origin: stage === "Execution" ? "Project" : "Defects Liability",
 			});
+			// material used on the project, for those who issue stock
+			if (frappe.model.can_create("Stock Entry")) {
+				frm.add_custom_button(__("Material Issue"), () => new_material_issue(frm.doc), __("Create"));
+			}
 			create(__("Cash Requisition"), "Project Requisition");
 			frm.add_custom_button(__("Claim"), () => new_claim(frm.doc.name), __("Create"));
 			create(__("Site Report"), "Site Report");
@@ -119,5 +123,16 @@ function new_claim(project, phase) {
 			project: project,
 			muhick_phase: phase || "",
 		});
+	});
+}
+
+// material used on the project: a Material Issue out of its site store. The store is put on the new entry itself: a
+// value handed to a new form does not reach a field that is not copied, and the source store is one
+function new_material_issue(project) {
+	const values = { stock_entry_type: "Material Issue", company: project.company, project: project.name };
+	frappe.new_doc("Stock Entry", values, (doc) => {
+		if (project.muhick_site_warehouse) {
+			doc.from_warehouse = project.muhick_site_warehouse;
+		}
 	});
 }
