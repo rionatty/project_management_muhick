@@ -75,8 +75,14 @@ STANDARD_DOCTYPE_PERMISSIONS = {
 	"Sales Invoice": {PM: RAISE, COO: RAISE, FO: SUBMIT, FM: (*SUBMIT, "cancel")},
 	"Customer": {PM: READ, COO: READ},
 	"Account": {PM: SELECT, COO: SELECT},
-	# most stock entries are submitted directly by the storekeeper
-	"Stock Entry": {SK: SUBMIT, SSK: SUBMIT, PRM: APPROVE, FM: APPROVE, FO: APPROVE, PM: READ},
+	# most stock entries are submitted directly by the storekeeper; a Project Manager records the material used on a
+	# project, a Material Issue out of its site store (overrides/stock.py keeps them to that)
+	"Stock Entry": {SK: SUBMIT, SSK: SUBMIT, PRM: APPROVE, FM: APPROVE, FO: APPROVE, PM: SUBMIT},
+	# what the Project Manager's Material Issue reads as it fills in: its type, the store, the items and their units
+	"Stock Entry Type": {PM: READ},
+	"Warehouse": {PM: READ},
+	"Item": {PM: READ},
+	"UOM": {PM: READ},
 	"Project": {GM: READ, FM: READ, FO: READ, PRM: READ, PRO: READ, SK: READ, SSK: READ, SE: READ},
 	# where consignments are; whoever handles goods or invoices adds to the list, as Stock User or Accounts User
 	"Location": {PM: READ, COO: READ, GM: READ},

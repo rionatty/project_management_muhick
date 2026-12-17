@@ -289,7 +289,10 @@ and certificates, retention, payments and the controls around them.
 - A site store per project; approvals for returns from site, disposals, deliveries and customer returns.
 - Material used on site is a Material Issue out of the site store. Create > Material Issue on the project, or on a
   milestone, opens one with the company, the project, its site store and the milestone filled in; it is offered to
-  those who may make a stock entry.
+  those who may make a stock entry, Project Managers included. A Project Manager who keeps no stores makes only that:
+  a Material Issue out of a project's site store, submitted directly. Material in another store is asked for with a
+  Material Request and issued by the storekeeper; transfers, receipts and disposals stay with the stores. The Project
+  Manager reads the entry types, stores, items and units the issue fills in.
 - A project's work in progress: material issued to a project (Material Issue) and goods delivered for it (Delivery
   Note) post to the Company's Project WIP Account under the project, not to an expense. A disposal keeps its own
   account, and goods delivered on an invoice already are a cost at once. Each invoice of the project moves what the

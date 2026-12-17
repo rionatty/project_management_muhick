@@ -26,6 +26,8 @@ DRAFT, APPROVED, REJECTED, CANCELLED = "Draft", "Approved", "Rejected", "Cancell
 P_COO, P_FM, P_GM, P_PRM = "Pending COO", "Pending Finance Manager", "Pending General Manager", "Pending Procurement Manager"
 SUBMIT, APPROVE, REJECT, CANCEL = "Submit for Approval", "Approve", "Reject", "Cancel"
 DIRECT = "Submit"
+# the roles that keep the stores: they make stock entries of every kind
+STOCK_KEEPERS = ("Stock User", "Stock Manager", SK, SSK)
 # a project's claim on its draft invoice
 WITH_CLIENT, CERTIFIED, INVOICED = "With Client", "Certified", "Invoiced"
 SEND_TO_CLIENT, RECORD_CERTIFICATE, REVISE = "Send to Client", "Record Certificate", "Revise"
@@ -508,12 +510,14 @@ def _sales_invoice():
 
 def _stock_entry():
 	"""Most stock entries are submitted directly. Two need approval first: a return of materials
-	from a site store (Procurement Manager) and a disposal (Finance)."""
-	keepers = ["Stock User", "Stock Manager", SK, SSK]
+	from a site store (Procurement Manager) and a disposal (Finance). A Project Manager records the
+	material used on a project and submits that Material Issue directly; overrides/stock.py keeps a
+	Project Manager who keeps no stores to issues out of a project's site store."""
+	keepers = list(STOCK_KEEPERS)
 	route = "doc.muhick_approval_route"
 	finance = [FM, FO]
 	states = (
-		_state(DRAFT, 0, *keepers)
+		_state(DRAFT, 0, *keepers, PM)
 		+ _state(P_PRM, 0, PRM)
 		+ _state(P_FM, 0, *finance)
 		+ _state(APPROVED, 1, "Stock User", "Stock Manager")
@@ -525,6 +529,7 @@ def _stock_entry():
 		transitions += _t(start, DIRECT, APPROVED, keepers, f'{route} in ("", None)')
 		transitions += _t(start, SUBMIT, P_PRM, keepers, f'{route} == "Procurement Manager"')
 		transitions += _t(start, SUBMIT, P_FM, keepers, f'{route} == "Finance"')
+	transitions += _t(DRAFT, DIRECT, APPROVED, PM, f'{route} in ("", None) and doc.purpose == "Material Issue"')
 	transitions += (
 		_t(P_PRM, APPROVE, APPROVED, PRM)
 		+ _t(P_PRM, REJECT, REJECTED, PRM)

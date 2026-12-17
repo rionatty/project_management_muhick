@@ -9,7 +9,8 @@ from frappe import _
 
 from project_management_muhick.muhick_finance import project_wip
 from project_management_muhick.muhick_projects import budget_engine
-from project_management_muhick.utils.common import get_settings, user_has_any_role
+from project_management_muhick.setup.workflows import STOCK_KEEPERS
+from project_management_muhick.utils.common import PM, get_settings, user_has_any_role
 
 SITE_TYPES = ("Site Store", "Client Store")
 
@@ -53,6 +54,7 @@ def refuse_client_store(doc):
 
 # ------------------------------------------------------------------ Stock Entry
 def validate_stock_entry(doc, method=None):
+	_keep_project_manager_to_issues(doc)
 	_block_quarantine(doc, [(row.s_warehouse, row.t_warehouse) for row in doc.items])
 	_keep_client_stock_apart(doc)
 	doc.muhick_approval_route = _approval_route(doc)
@@ -93,6 +95,33 @@ def _approval_route(doc) -> str:
 			if source.store_type in SITE_TYPES and not same_project_store:
 				return "Procurement Manager"
 	return ""
+
+
+def _keep_project_manager_to_issues(doc):
+	"""A Project Manager who keeps no stores records the material used on a project: a Material Issue out of a
+	project's site store. Material in another store is asked for with a Material Request and issued by the
+	storekeeper; transfers, receipts and disposals stay with the stores."""
+	if doc.flags.ignore_permissions or not _project_manager_only():
+		return
+	if doc.purpose != "Material Issue" or doc.get("muhick_is_disposal"):
+		frappe.throw(
+			_("A Project Manager records the material used on a project: a Material Issue out of its site store. Other stock entries are made by the stores."),
+			title=_("Material Issue"),
+		)
+	for row in doc.items:
+		source = _warehouse(row.s_warehouse)
+		if source.store_type not in SITE_TYPES or not source.project:
+			frappe.throw(
+				_("Row {0}: {1} is not a project's site store. A Project Manager issues out of a site store; material in another store is asked for with a Material Request and issued by the storekeeper.").format(
+					row.idx, row.s_warehouse
+				),
+				title=_("Material Issue"),
+			)
+
+
+def _project_manager_only(user=None) -> bool:
+	"""Whether the user makes stock entries as Project Manager alone, holding none of the roles that keep the stores."""
+	return user_has_any_role(PM, user=user) and not user_has_any_role(*STOCK_KEEPERS, "System Manager", user=user)
 
 
 def _set_project_from_site_store(doc, row, source):
