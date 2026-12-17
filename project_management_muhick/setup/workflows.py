@@ -24,6 +24,8 @@ P_HOS, P_ADM = "Pending Head of Sales", "Pending Administration Manager"
 
 DRAFT, APPROVED, REJECTED, CANCELLED = "Draft", "Approved", "Rejected", "Cancelled"
 P_COO, P_FM, P_GM, P_PRM = "Pending COO", "Pending Finance Manager", "Pending General Manager", "Pending Procurement Manager"
+# a transfer to a project's site store waits on that project's own Project Manager
+P_PM = "Pending Project Manager"
 SUBMIT, APPROVE, REJECT, CANCEL = "Submit for Approval", "Approve", "Reject", "Cancel"
 DIRECT = "Submit"
 # the roles that keep the stores: they make stock entries of every kind
@@ -39,6 +41,7 @@ STATE_STYLES = {
 	P_FM: "Warning",
 	P_GM: "Warning",
 	P_PRM: "Warning",
+	P_PM: "Warning",
 	P_HOS: "Warning",
 	P_ADM: "Warning",
 	APPROVED: "Success",
@@ -60,7 +63,7 @@ ACTIONS = [
 # a workflow that keeps the document's own status in the lists: an invoice stays Unpaid, Overdue or Paid there
 KEEP_STATUS = ("Sales Invoice",)
 
-PENDING_STATES = (P_COO, P_FM, P_GM, P_PRM, P_HOS, P_ADM, "Pending Acceptance")
+PENDING_STATES = (P_COO, P_FM, P_GM, P_PRM, P_PM, P_HOS, P_ADM, "Pending Acceptance")
 
 
 # the approval route that ends at the first approver, and at the second
@@ -95,7 +98,9 @@ def _state(state, doc_status, *roles):
 	return [dict(state=state, doc_status=str(doc_status), allow_edit=role) for role in roles]
 
 
-def _t(state, action, next_state, roles, condition=None):
+def _t(state, action, next_state, roles, condition=None, named=True):
+	"""named: whether the role's approver group limits who decides. A step decided by the person the document itself
+	names, such as the project's own Project Manager, takes no group."""
 	if isinstance(roles, str):
 		roles = [roles]
 	# nobody approves or accepts a document they raised themselves (segregation of duties)
@@ -107,7 +112,7 @@ def _t(state, action, next_state, roles, condition=None):
 			next_state=next_state,
 			allowed=role,
 			allow_self_approval=self_approval,
-			condition=with_named(condition, role) if action in DECISIONS else condition,
+			condition=with_named(condition, role) if named and action in DECISIONS else condition,
 		)
 		for role in roles
 	]
@@ -272,6 +277,16 @@ def _handover():
 	return states, transitions
 
 
+# the Project Manager a request's project names
+_PROJECT_MANAGER = 'frappe.db.get_value("Project", doc.muhick_project, "muhick_project_manager")'
+# a project's transfer request goes to its Project Manager, unless they raised it themselves: nobody approves their own
+TO_PROJECT_MANAGER = f'doc.muhick_project and {_PROJECT_MANAGER} not in (None, "", doc.owner)'
+# and there only that Project Manager decides it; any Project Manager once the project names none, and the Administrator
+BY_PROJECT_MANAGER = (
+	f'frappe.session.user == "Administrator" or not doc.muhick_project or {_PROJECT_MANAGER} in (None, "", frappe.session.user)'
+)
+
+
 def _material_request():
 	"""Material Request approval routes.
 
@@ -279,7 +294,9 @@ def _material_request():
 	Fixed asset                                        : COO, Finance Manager and General Manager, always.
 	The company's own, with no project (Administration
 	Purchase: from the Administration, or a department) : Finance Manager.
-	Transfer to a site store                           : Procurement Manager.
+	Transfer for a project, to its site store         : the project's own Project Manager. The Procurement Manager
+	                                                     when the project names none, or its Project Manager raised it.
+	Any other transfer                                 : Procurement Manager.
 	"""
 	originators = ["Stock User", "Purchase User", PM, SK, SSK, ADM]
 	is_transfer = 'doc.material_request_type == "Material Transfer"'
@@ -293,6 +310,7 @@ def _material_request():
 		+ _state(P_COO, 0, COO)
 		+ _state(P_FM, 0, FM)
 		+ _state(P_GM, 0, GM)
+		+ _state(P_PM, 0, PM)
 		+ _state(P_PRM, 0, PRM)
 		+ _state(APPROVED, 1, PRM)
 		+ _state(REJECTED, 0, *originators)
@@ -300,7 +318,8 @@ def _material_request():
 	)
 	transitions = []
 	for start in (DRAFT, REJECTED):
-		transitions += _t(start, SUBMIT, P_PRM, originators, is_transfer)
+		transitions += _t(start, SUBMIT, P_PM, originators, f"{is_transfer} and {TO_PROJECT_MANAGER}")
+		transitions += _t(start, SUBMIT, P_PRM, originators, f"{is_transfer} and not ({TO_PROJECT_MANAGER})")
 		transitions += _t(start, SUBMIT, P_FM, originators, f"not ({is_transfer}) and {is_admin}")
 		transitions += _t(start, SUBMIT, P_COO, originators, f"not ({is_transfer}) and not ({is_admin})")
 	transitions += (
@@ -312,6 +331,8 @@ def _material_request():
 		+ _t(P_FM, REJECT, REJECTED, FM)
 		+ _t(P_GM, APPROVE, APPROVED, GM)
 		+ _t(P_GM, REJECT, REJECTED, GM)
+		+ _t(P_PM, APPROVE, APPROVED, PM, BY_PROJECT_MANAGER, named=False)
+		+ _t(P_PM, REJECT, REJECTED, PM, BY_PROJECT_MANAGER, named=False)
 		+ _t(P_PRM, APPROVE, APPROVED, PRM)
 		+ _t(P_PRM, REJECT, REJECTED, PRM)
 		+ _t(APPROVED, CANCEL, CANCELLED, [PRM, COO, GM])

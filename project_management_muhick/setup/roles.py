@@ -42,8 +42,9 @@ SELECT = ("select",)
 
 # permissions the approval flows need on standard documents, beyond the standard ERPNext roles
 STANDARD_DOCTYPE_PERMISSIONS = {
+	# the Project Manager approves a transfer to their project's site store, which submits it
 	"Material Request": {
-		PM: RAISE, SK: RAISE, SSK: RAISE, ADMIN_MANAGER: RAISE, COO: APPROVE, FM: APPROVE, GM: APPROVE, PRM: APPROVE,
+		PM: SUBMIT, SK: RAISE, SSK: RAISE, ADMIN_MANAGER: RAISE, COO: APPROVE, FM: APPROVE, GM: APPROVE, PRM: APPROVE,
 	},
 	# the officer issues the request and so sends it; the standard purchase role can only draft it
 	"Request for Quotation": {PRO: SUBMIT, ADMIN_MANAGER: SUBMIT},

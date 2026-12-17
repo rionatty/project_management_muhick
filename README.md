@@ -206,7 +206,10 @@ and certificates, retention, payments and the controls around them.
   the request as its main one (hidden), as before;
   routed by budget status and by type of request, with a stock check. Local and international procurement are
   for projects: a request with no project, for the company's own needs, goes the administration way whoever raises
-  it.
+  it. A request to transfer material to a project's site store goes to that project's own Project Manager, who
+  alone approves or rejects it; the Procurement Manager is told it was raised. The Procurement Manager decides it
+  instead when the project names no Project Manager, when its Project Manager raised it (nobody approves their
+  own), and for a transfer with no project. The storekeeper then makes the transfer from the approved request.
 - Supplier Evaluation, Procurement Requisition, Purchase Order and goods received note
   approvals, supplier onboarding, specification change requests, consignment tracking for imports.
 - A goods received note and a purchase invoice name their Location, from ERPNext's Location list, which whoever handles goods
@@ -745,7 +748,8 @@ again: it only creates what is missing.
   (Muhick Projects > Controls > Approver Groups), made empty at install. Left empty, everyone with the
   role decides, as before. Name one or more people in it and only they can approve, reject, accept
   or return at that role's steps, on every document; they alone are told it is waiting and when it is
-  overdue. Each decision's own workflow condition reads the group, so this is the standard engine
+  overdue. A transfer request waiting on a Project Manager is the project's own Project Manager's to decide,
+  whatever the Project Manager group names. Each decision's own workflow condition reads the group, so this is the standard engine
   with nothing overridden; a patch added that condition to the workflows already on a site, keeping
   their own conditions. A group takes only enabled users who hold its role, and someone disabled or
   losing the role leaves it, so a step never waits on them.

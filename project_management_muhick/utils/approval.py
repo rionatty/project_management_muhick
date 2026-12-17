@@ -7,7 +7,9 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, flt, get_datetime, now_datetime
 
-from project_management_muhick.setup.workflows import ADM, DECISIONS, PENDING_STATES, WORKFLOW_DOCTYPES, approver_group, approving_roles
+from project_management_muhick.setup.workflows import (
+	ADM, DECISIONS, P_PM, PENDING_STATES, WORKFLOW_DOCTYPES, approver_group, approving_roles,
+)
 from project_management_muhick.utils import calc
 from project_management_muhick.utils.common import (
 	COO, FM, FO, GM, PM, PRM, PRO, SE, SK, get_settings, notify, notify_roles, project_manager_of, users_with_roles,
@@ -136,9 +138,14 @@ def _on_state_change(doc, state, previous=None):
 			allowed_hours=_allowed_hours(doc.doctype, state),
 		).insert(ignore_permissions=True)
 		subject = _("{0}{1} is waiting for your approval").format(_("URGENT: ") if _is_urgent(doc) else "", label)
-		notify(approvers(get_approver_roles(doc.doctype, state)), subject, doc=doc)
+		deciding = deciders(doc.doctype, state, project)
+		notify(deciding, subject, doc=doc)
 		told = list((ADMINISTRATION_ON_PENDING if _is_administration(doc) else NOTIFY_ON_PENDING).get(doc.doctype, []))
-		notify_roles(told, _("{0} has been raised and is awaiting approval").format(label), doc=doc, extra_users=_project_managers(doc))
+		if state == P_PM:
+			# a transfer to a site: the Procurement Manager follows what leaves the stores
+			told.append(PRM)
+		informed = [user for user in _project_managers(doc) if user not in deciding]
+		notify_roles(told, _("{0} has been raised and is awaiting approval").format(label), doc=doc, extra_users=informed)
 	elif state == "RFQ Issued":
 		notify_roles([FM, PRM], _("{0} has been issued to subcontractors").format(label), doc=doc)
 	elif state in RETURNED_STATES:
@@ -203,6 +210,16 @@ def get_approver_roles(doctype, state) -> list[str]:
 	)
 
 
+def deciders(doctype, state, project=None) -> list[str]:
+	"""Who decides a step: a transfer waiting on a Project Manager waits on its project's own, and any other step on the
+	people its roles name."""
+	if state == P_PM:
+		manager = project_manager_of(project)
+		if manager:
+			return [manager]
+	return approvers(get_approver_roles(doctype, state))
+
+
 def approvers(roles) -> list[str]:
 	"""Who decides for these roles: the people each role's approver group names, or everyone with the role when it names
 	none."""
@@ -263,7 +280,9 @@ def send_overdue_alerts():
 	logs = frappe.get_all(
 		"Approval Turnaround Log",
 		filters={"is_open": 1},
-		fields=["name", "reference_doctype", "reference_name", "workflow_state", "entered_on", "allowed_hours", "alert_sent_on"],
+		fields=[
+			"name", "reference_doctype", "reference_name", "project", "workflow_state", "entered_on", "allowed_hours", "alert_sent_on",
+		],
 	)
 	for log in logs:
 		waited = calc.hours_between(get_datetime(log.entered_on), now)
@@ -274,12 +293,11 @@ def send_overdue_alerts():
 		if not frappe.db.exists(log.reference_doctype, log.reference_name):
 			frappe.db.set_value("Approval Turnaround Log", log.name, "is_open", 0)
 			continue
-		roles = get_approver_roles(log.reference_doctype, log.workflow_state)
 		escalate = _escalation_role(settings, log.reference_doctype, log.workflow_state)
 		subject = _("Overdue approval: {0} {1} has waited {2} hours at {3} (allowed {4})").format(
 			_(log.reference_doctype), log.reference_name, round(waited), _(log.workflow_state), round(flt(log.allowed_hours))
 		)
-		users = approvers(roles) + (users_with_roles(escalate) if escalate else [])
+		users = deciders(log.reference_doctype, log.workflow_state, log.project) + (users_with_roles(escalate) if escalate else [])
 		notify(users, subject, doc=frappe._dict(doctype=log.reference_doctype, name=log.reference_name))
 		frappe.db.set_value("Approval Turnaround Log", log.name, "alert_sent_on", now)
 	frappe.db.commit()

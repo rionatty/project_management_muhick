@@ -365,6 +365,8 @@ for line in open(os.path.join(APP, PKG, "patches.txt"), encoding="utf-8"):
 			err(f"patches.txt: {line} has no execute()")
 
 # ------------------------------------------------------------------ 5. workflows
+# the fields every document has, which a workflow condition reads from doc.as_dict() as well
+STANDARD_FIELDS = {"name", "owner", "creation", "modified", "modified_by", "docstatus", "idx", "doctype"}
 for dt, (states, transitions) in wf_mod.get_workflows().items():
 	flds = fields_of(dt)
 	if dt in OURS and "workflow_state" not in flds:
@@ -399,7 +401,7 @@ for dt, (states, transitions) in wf_mod.get_workflows().items():
 		if need not in ptypes:
 			err(f"workflow {dt}: role {role} needs '{need}' permission for {t['state']} -> {t['next_state']}")
 		for ref in re.findall(r"doc\.(?!__)([a-z_0-9]+)", t.get("condition") or ""):
-			if ref not in flds:
+			if ref not in flds and ref not in STANDARD_FIELDS:
 				err(f"workflow {dt}: condition refers to missing field {ref}")
 	reachable = {t["next_state"] for t in transitions} | {states[0]["state"]}
 	for s in st:
