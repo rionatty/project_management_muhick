@@ -63,7 +63,7 @@ frappe.ui.form.on("Project", {
 				muhick_request_origin: stage === "Execution" ? "Project" : "Defects Liability",
 			});
 			create(__("Cash Requisition"), "Project Requisition");
-			create(__("Claim"), "Project Claim");
+			frm.add_custom_button(__("Claim"), () => new_claim(frm.doc.name), __("Create"));
 			create(__("Site Report"), "Site Report");
 		}
 		if (stage === "Execution") {
@@ -108,4 +108,16 @@ function show_schedule(frm) {
 		.then((result) =>
 			muhick.schedule.render(place.$wrapper, result.rows, { ...result, can_write: frappe.model.can_write("Task"), on_change: () => show_schedule(frm) })
 		);
+}
+
+// a claim is the project's draft invoice, for the client of the project; its lines come from Get BOQ Lines
+function new_claim(project, phase) {
+	frappe.db.get_value("Project", project, ["customer", "company"]).then(({ message }) => {
+		frappe.new_doc("Sales Invoice", {
+			customer: message.customer,
+			company: message.company,
+			project: project,
+			muhick_phase: phase || "",
+		});
+	});
 }

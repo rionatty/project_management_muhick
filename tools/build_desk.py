@@ -67,7 +67,7 @@ CARDS = [
 		("Service Receipt Note", "Service Receipt Note", D),
 	]),
 	("Claims and Completion", [
-		("Claim / Service Delivery Note", "Project Claim", D), ("Variation Order", "Project Variation Order", D),
+		("Claim / Sales Invoice", "Sales Invoice", D), ("Variation Order", "Project Variation Order", D),
 		("Retention Release", "Retention Release", D), ("Completion Certificate", "Project Completion Certificate", D),
 		("Defect", "Project Defect", D),
 	]),
@@ -129,7 +129,7 @@ CARDS = [
 ]
 SHORTCUTS = [
 	("Project", "Project", "DocType"), ("Project Budget", "Project Budget", "DocType"), ("Material Request", "Material Request", "DocType"),
-	("Claim", "Project Claim", "DocType"), ("Pending Approvals", "Pending Approvals", "Report"), ("Project Portfolio", "Project Portfolio", "Report"),
+	("Claim", "Sales Invoice", "DocType"), ("Pending Approvals", "Pending Approvals", "Report"), ("Project Portfolio", "Project Portfolio", "Report"),
 ]
 ICONS = {
 	"Handover and Planning": "milestone", "Budget and Cost Control": "accounting", "Procurement": "buying",
@@ -143,8 +143,9 @@ CLOSED_SECTIONS = ("Controls", "Setup", "Administration", "Procurement and Finan
 # (name, module dir, module, doctype, filters)
 NUMBER_CARDS = [
 	("Approvals Pending", "muhick_projects", "Muhick Projects", "Approval Turnaround Log", [["Approval Turnaround Log", "is_open", "=", 1]]),
-	("Claims With the Client", "muhick_projects", "Muhick Projects", "Project Claim", [["Project Claim", "status", "=", "Submitted to Client"]]),
-	("Certificates to Invoice", "muhick_projects", "Muhick Projects", "Project Claim", [["Project Claim", "status", "=", "Certified"]]),
+	# a project's claim is its draft invoice: with the client, then certified and waiting for Finance
+	("Claims With the Client", "muhick_projects", "Muhick Projects", "Sales Invoice", [["Sales Invoice", "docstatus", "=", 0], ["Sales Invoice", "workflow_state", "=", "With Client"]]),
+	("Certificates to Invoice", "muhick_projects", "Muhick Projects", "Sales Invoice", [["Sales Invoice", "docstatus", "=", 0], ["Sales Invoice", "workflow_state", "=", "Certified"]]),
 	("Open Defects", "muhick_projects", "Muhick Projects", "Project Defect", [["Project Defect", "status", "in", ["Open", "In Progress"]]]),
 	("Requisitions to Account For", "muhick_projects", "Muhick Projects", "Project Requisition", [["Project Requisition", "status", "in", ["Paid", "Accountability Submitted"]]]),
 	("Bids in Progress", "muhick_sales", "Muhick Sales", "Opportunity", [["Opportunity", "sales_stage", "in", [
@@ -167,10 +168,14 @@ CHART_COMMON = {
 }
 CHARTS = [
 	("Certified Work by Month", "muhick_projects", {
-		"module": "Muhick Projects", "document_type": "Project Claim", "chart_type": "Sum", "value_based_on": "certified_amount",
-		"based_on": "certificate_date", "timeseries": 1, "time_interval": "Monthly", "timespan": "Last Year", "type": "Bar",
+		"module": "Muhick Projects", "document_type": "Sales Invoice", "chart_type": "Sum", "value_based_on": "base_net_total",
+		"based_on": "muhick_certificate_date", "timeseries": 1, "time_interval": "Monthly", "timespan": "Last Year", "type": "Bar",
 		"group_by_type": "Count",
-		"filters_json": json.dumps([["Project Claim", "status", "in", ["Certified", "Invoiced", "Paid"]]], separators=(",", ":")),
+		# the claims the client certified, invoiced or waiting for Finance
+		"filters_json": json.dumps(
+			[["Sales Invoice", "muhick_claim_no", ">", 0], ["Sales Invoice", "workflow_state", "in", ["Certified", "Invoiced"]]],
+			separators=(",", ":"),
+		),
 	}),
 	("Bids by Status", "muhick_sales", {
 		"module": "Muhick Sales", "document_type": "Opportunity", "chart_type": "Group By", "group_by_based_on": "sales_stage",

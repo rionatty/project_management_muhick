@@ -49,9 +49,6 @@
   "import_levy_percent",
   "billing_tab",
   "claims_and_invoicing_section",
-  "claim_income_item",
-  "retention_invoicing_method",
-  "column_break_5",
   "subcontract_service_item",
   "client_withholding_section",
   "client_withholding_account",
@@ -377,24 +374,7 @@
   {
    "fieldname": "claims_and_invoicing_section",
    "fieldtype": "Section Break",
-   "label": "Claims and Invoicing"
-  },
-  {
-   "fieldname": "claim_income_item",
-   "fieldtype": "Link",
-   "label": "Item for Certified Work Invoices",
-   "options": "Item"
-  },
-  {
-   "default": "Invoice Gross Certified Amount",
-   "fieldname": "retention_invoicing_method",
-   "fieldtype": "Select",
-   "label": "Retention Invoicing",
-   "options": "Invoice Gross Certified Amount\nInvoice Net of Retention"
-  },
-  {
-   "fieldname": "column_break_5",
-   "fieldtype": "Column Break"
+   "label": "Invoicing"
   },
   {
    "fieldname": "subcontract_service_item",
@@ -800,7 +780,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Muhick Settings",

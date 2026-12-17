@@ -3,7 +3,8 @@
 
 """Release of retention. Normally half falls due at practical completion and the rest when the
 Defects Liability Period ends. Used both for retention the client holds on Muhick and for
-retention Muhick holds on a subcontractor."""
+retention Muhick holds on a subcontractor. Retention the client held stays outstanding on the claim invoices it was held
+on, and the client's payment is received against them."""
 
 import frappe
 from frappe import _
@@ -12,7 +13,7 @@ from frappe.utils import flt
 
 from project_management_muhick.muhick_projects.doctype.subcontract_agreement.subcontract_agreement import update_position
 from project_management_muhick.overrides import project as project_api
-from project_management_muhick.utils.common import FINANCE_ROLES, notify_roles, require_roles, setting
+from project_management_muhick.utils.common import FINANCE_ROLES, notify_roles
 
 
 class RetentionRelease(Document):
@@ -54,8 +55,6 @@ class RetentionRelease(Document):
 		)
 
 	def on_cancel(self):
-		if self.sales_invoice and frappe.db.get_value("Sales Invoice", self.sales_invoice, "docstatus") == 1:
-			frappe.throw(_("Cancel sales invoice {0} first.").format(self.sales_invoice))
 		self.refresh_position()
 
 	def refresh_position(self):
@@ -64,43 +63,3 @@ class RetentionRelease(Document):
 		else:
 			project_api.update_position(self.project)
 
-
-@frappe.whitelist()
-def make_sales_invoice(source_name: str):
-	"""Only where retention is invoiced when it is released (Muhick Settings, Retention Invoicing)."""
-	require_roles(*FINANCE_ROLES)
-	release = frappe.get_doc("Retention Release", source_name)
-	if release.docstatus != 1 or release.retention_for != "Client":
-		frappe.throw(_("Only a submitted release of client retention can be invoiced."))
-	if setting("retention_invoicing_method") != "Invoice Net of Retention":
-		frappe.throw(_("Retention is already included in the certificate invoices; collect it against those invoices."))
-	if release.sales_invoice:
-		frappe.throw(_("This release is already invoiced on {0}.").format(release.sales_invoice))
-	draft = frappe.db.get_value("Sales Invoice", {"muhick_retention_release": release.name, "docstatus": 0}, "name")
-	if draft:
-		return draft
-	item = setting("claim_income_item")
-	if not item:
-		frappe.throw(_("Set the Item for Certified Work Invoices in Muhick Settings."))
-	invoice = frappe.new_doc("Sales Invoice")
-	invoice.update(
-		{
-			"customer": frappe.db.get_value("Project", release.project, "customer"),
-			"company": release.company,
-			"project": release.project,
-			"muhick_retention_release": release.name,
-		}
-	)
-	invoice.append(
-		"items",
-		{
-			"item_code": item,
-			"qty": 1,
-			"rate": release.amount,
-			"project": release.project,
-			"description": _("Retention released: {0}").format(_(release.release_stage)),
-		},
-	)
-	# saved as a draft on the server so ERPNext fills accounts and taxes and the certified rate is kept
-	invoice.insert()
-	return invoice.name

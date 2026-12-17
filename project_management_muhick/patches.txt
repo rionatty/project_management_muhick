@@ -55,3 +55,4 @@ project_management_muhick.patches.boq_columns
 project_management_muhick.patches.plan_request_drafts
 project_management_muhick.patches.requisition_supplier_terms
 project_management_muhick.patches.procurement_schedule_columns
+project_management_muhick.patches.retire_project_claim

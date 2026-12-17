@@ -227,11 +227,35 @@ CUSTOM_FIELDS = {
 			dict(fieldname="muhick_charge_to_project", label="Charge to Project Budget", fieldtype="Check"),
 		],
 	),
+	# a project's claim is its draft invoice: the milestone it bills, its number, the client's certificate, and the retention
+	# and advance recovery under it
 	"Sales Invoice": _chain(
 		"project",
 		[
-			_ro("muhick_project_claim", "Project Claim", "Link", options="Project Claim"),
-			_ro("muhick_retention_release", "Retention Release", "Link", options="Retention Release"),
+			_sec("muhick_claim_section", "Claim and Certificate", depends_on="eval:doc.project"),
+			dict(fieldname="muhick_phase", label="Milestone / Phase", fieldtype="Link", options="Task"),
+			_ro("muhick_claim_no", "Claim No.", "Int", depends_on="eval:doc.muhick_claim_no"),
+			_ro("muhick_claimed_amount", "Amount Claimed", options="currency", depends_on="eval:doc.muhick_claimed_amount"),
+			_col("muhick_claim_column"),
+			dict(fieldname="muhick_certificate_no", label="Certificate No.", fieldtype="Data", no_copy=1, depends_on="eval:doc.muhick_claim_no"),
+			dict(fieldname="muhick_certificate_date", label="Certificate Date", fieldtype="Date", no_copy=1, depends_on="eval:doc.muhick_claim_no"),
+			dict(fieldname="muhick_signed_certificate", label="Signed Certificate", fieldtype="Attach", no_copy=1, depends_on="eval:doc.muhick_claim_no"),
+			_col("muhick_deductions_column"),
+			_ro("muhick_retention_percent", "Retention %", "Percent", depends_on="eval:doc.muhick_retention_percent"),
+			_ro("muhick_retention_amount", "Retention Held", options="currency", depends_on="eval:doc.muhick_retention_amount"),
+			_ro("muhick_advance_to_recover", "Advance to Recover", options="currency", depends_on="eval:doc.muhick_advance_to_recover"),
+		],
+	),
+	# the BOQ or variation line an invoice line bills, and what was claimed of it before
+	"Sales Invoice Item": _chain(
+		"item_name",
+		[
+			dict(fieldname="muhick_boq_row", label="BOQ Line", fieldtype="Data", read_only=1, hidden=1),
+			dict(fieldname="muhick_source_type", label="Billed From", fieldtype="Select", options="\nBOQ\nVariation", read_only=1, depends_on="eval:doc.muhick_boq_row"),
+			dict(fieldname="muhick_item_no", label="BOQ Item No.", fieldtype="Data", read_only=1, depends_on="eval:doc.muhick_boq_row"),
+			dict(fieldname="muhick_contract_qty", label="Contract Qty", fieldtype="Float", read_only=1, depends_on="eval:doc.muhick_boq_row"),
+			dict(fieldname="muhick_previous_qty", label="Claimed Before (Qty)", fieldtype="Float", read_only=1, depends_on="eval:doc.muhick_boq_row"),
+			dict(fieldname="muhick_claimed_qty", label="Qty Sent to the Client", fieldtype="Float", read_only=1, no_copy=1, depends_on="eval:doc.muhick_claimed_qty"),
 		],
 	),
 	"Sales Order": [

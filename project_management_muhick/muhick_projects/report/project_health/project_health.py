@@ -10,14 +10,13 @@ from frappe import _
 from frappe.utils import date_diff, flt, getdate, nowdate
 
 from project_management_muhick.muhick_finance import funds, milestone_funds
-from project_management_muhick.muhick_projects import budget_engine
+from project_management_muhick.muhick_projects import budget_engine, project_billing
 
 RED, AMBER, GREEN = "Red", "Amber", "Green"
 # spending ahead of the work by more than this many points is Red; by more than the smaller, Amber
 COST_AHEAD_RED, COST_AHEAD_AMBER = 15, 5
 # time gone ahead of the work by more than this many points is Amber
 TIME_AHEAD = 15
-CERTIFIED = ("Certified", "Invoiced", "Paid")
 
 
 def execute(filters=None):
@@ -66,10 +65,8 @@ def rows(company, project=None) -> list:
 		)
 	}
 	certified = {}
-	for row in frappe.get_all(
-		"Project Claim", filters={"project": ("in", names), "docstatus": 1, "status": ("in", CERTIFIED)}, fields=["project", "certified_amount"]
-	):
-		certified[row.project] = certified.get(row.project, 0.0) + flt(row.certified_amount)
+	for row in project_billing.certified_claims("and inv.project in %(projects)s", {"projects": names}):
+		certified[row.project] = certified.get(row.project, 0.0) + flt(row.work)
 	cash = funds.positions(company, pooled=True)
 	today = getdate(nowdate())
 	out = []

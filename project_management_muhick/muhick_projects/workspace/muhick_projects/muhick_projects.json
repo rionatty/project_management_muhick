@@ -490,9 +490,9 @@
    "dependencies": "",
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Claim / Service Delivery Note",
+   "label": "Claim / Sales Invoice",
    "link_count": 0,
-   "link_to": "Project Claim",
+   "link_to": "Sales Invoice",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -1442,7 +1442,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Muhick Projects",
@@ -1521,7 +1521,7 @@
    "color": "Grey",
    "doc_view": "List",
    "label": "Claim",
-   "link_to": "Project Claim",
+   "link_to": "Sales Invoice",
    "type": "DocType"
   },
   {

@@ -106,7 +106,7 @@ def _attach_project(doc):
 
 
 def after_payment(doc, method=None):
-	"""on_submit / on_cancel: refresh the paid figures, the payment plan and the claim status."""
+	"""on_submit / on_cancel: refresh the paid figures and the payment plan."""
 	payment_plan.on_payment(doc, cancelled=doc.docstatus == 2)
 	resource_allocation.on_transfer(doc, cancelled=doc.docstatus == 2)
 	invoices = [r.reference_name for r in doc.get("references") or [] if r.reference_doctype == "Purchase Invoice"]
@@ -122,9 +122,6 @@ def after_payment(doc, method=None):
 		)
 	budget_engine.refresh_projects(projects)
 
-	for ref in doc.get("references") or []:
-		if ref.reference_doctype == "Sales Invoice":
-			_sync_claim_payment(ref.reference_name)
 	if doc.docstatus == 1:
 		funds.tell_finance_of_receipt(doc)
 		milestone_funds.tell_finance_to_allocate(doc)
@@ -177,41 +174,15 @@ def _tell_requesters(doc):
 	)
 
 
-def _sync_claim_payment(sales_invoice):
-	claim = frappe.db.get_value("Sales Invoice", sales_invoice, "muhick_project_claim")
-	if not claim:
-		return
-	si = frappe.db.get_value("Sales Invoice", sales_invoice, ["docstatus", "outstanding_amount"], as_dict=True)
-	if si.docstatus != 1:
-		return
-	status = "Paid" if flt(si.outstanding_amount) <= 0.005 else "Invoiced"
-	if frappe.db.get_value("Project Claim", claim, "status") in ("Invoiced", "Paid"):
-		frappe.db.set_value("Project Claim", claim, "status", status)
-
-
 # ------------------------------------------------------------------ Sales Invoice
 def on_submit_sales_invoice(doc, method=None):
-	claim = doc.get("muhick_project_claim")
-	if claim:
-		current = frappe.db.get_value("Project Claim", claim, ["status", "sales_invoice", "docstatus"], as_dict=True)
-		if not current or current.docstatus != 1 or current.status not in ("Certified", "Invoiced"):
-			frappe.throw(_("Project Claim {0} must be certified by the client before it is invoiced.").format(claim))
-		if current.sales_invoice and current.sales_invoice != doc.name:
-			frappe.throw(_("Project Claim {0} is already invoiced on {1}.").format(claim, current.sales_invoice))
-		frappe.db.set_value("Project Claim", claim, {"status": "Invoiced", "sales_invoice": doc.name})
-	if doc.get("muhick_retention_release"):
-		frappe.db.set_value("Retention Release", doc.muhick_retention_release, "sales_invoice", doc.name)
+	"""The invoice takes its project's work in progress to cost of sales. A project's claim is followed in
+	muhick_projects.project_billing."""
 	project_wip.release_on_invoice(doc)
 
 
 def on_cancel_sales_invoice(doc, method=None):
 	project_wip.cancel_release(doc)
-	claim = doc.get("muhick_project_claim")
-	if claim and frappe.db.get_value("Project Claim", claim, "sales_invoice") == doc.name:
-		frappe.db.set_value("Project Claim", claim, {"status": "Certified", "sales_invoice": None})
-	release = doc.get("muhick_retention_release")
-	if release and frappe.db.get_value("Retention Release", release, "sales_invoice") == doc.name:
-		frappe.db.set_value("Retention Release", release, "sales_invoice", None)
 
 
 # ------------------------------------------------------------------ Sales Order

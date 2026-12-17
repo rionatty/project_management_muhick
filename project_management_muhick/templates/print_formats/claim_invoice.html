@@ -1,0 +1,317 @@
+{#- A project's claim and, once the client has certified it and Finance has submitted it, its invoice, in the house colours
+    (navy, with the mint-to-blue stripe). A claim lists every line of the BOQ and approved variations billed so far: what
+    earlier claims billed, this claim and the total to date, then the retention held and the advance recovered. An invoice
+    without BOQ lines (supply only) and a credit note list their lines. -#}
+{%- from "templates/print_formats/standard_macros.html" import add_header with context -%}
+{%- macro day(value) -%}{{ frappe.utils.format_date(value, "dd MMMM yyyy") if value else "" }}{%- endmacro -%}
+{%- macro number(value) -%}{{ ("%.3f" | format(value or 0)).rstrip("0").rstrip(".") }}{%- endmacro -%}
+{%- macro amount(value) -%}{{ frappe.utils.fmt_money(value or 0, precision=2) }}{%- endmacro -%}
+{%- macro money(value) -%}{{ frappe.utils.fmt_money(value or 0, precision=2, currency=doc.currency) }}{%- endmacro -%}
+{%- macro text(value) -%}{{ (value or "") | e | replace("\n", "<br>") }}{%- endmacro -%}
+{%- macro signature(role, name="", stamp=false) -%}
+<td class="signer">
+	<div class="role">{{ role }}</div>
+	<table class="sign">
+		<tr><td class="label">{{ _("Name") }}</td><td class="line">{{ name }}</td></tr>
+		<tr><td class="label">{{ _("Signature") }}</td><td class="line"></td></tr>
+		<tr><td class="label">{{ _("Date") }}</td><td class="line"></td></tr>
+	</table>
+	{%- if stamp %}<div class="stamp"><span class="caption">{{ _("Stamp") }}</span></div>{% endif %}
+</td>
+{%- endmacro -%}
+{%- set items = doc.get("items") or [] -%}
+{%- set claim_rows = items | selectattr("muhick_boq_row") | list -%}
+{%- set claim = claim_rows and not doc.is_return -%}
+{%- set v = claim_valuation(doc) if claim else None -%}
+{%- set others = v.others if claim else items -%}
+{%- set project = frappe.db.get_value("Project", doc.project, "project_name") if doc.project else None -%}
+{%- set milestone = frappe.db.get_value("Task", doc.muhick_phase, "subject") if doc.get("muhick_phase") else None -%}
+{%- set state = doc.get("workflow_state") or "Draft" -%}
+{%- set invoiced = doc.docstatus == 1 -%}
+{%- if doc.is_return -%}{%- set title = _("Credit Note") -%}
+{%- elif claim and not invoiced -%}{%- set title = _("Certified Claim") if state == "Certified" else _("Payment Claim") -%}
+{%- elif invoiced or doc.docstatus == 2 -%}{%- set title = _("Invoice") -%}
+{%- else -%}{%- set title = _("Draft Invoice") -%}{%- endif -%}
+{%- set certified = doc.get("muhick_certificate_no") and (invoiced or state == "Certified") -%}
+{%- set deliveries = items | map(attribute="delivery_note") | select | unique | list -%}
+{%- set prepared_by = frappe.get_fullname(doc.owner) if doc.owner else "" -%}
+{%- set address = doc.address_display or "" -%}
+{%- set cut = namespace(claimed=0, certified=0, sent=false) -%}
+{%- for row in claim_rows -%}
+	{%- set cut.claimed = cut.claimed + (row.muhick_claimed_qty or 0) * (row.rate or 0) -%}
+	{%- set cut.certified = cut.certified + (row.qty or 0) * (row.rate or 0) -%}
+	{%- if row.muhick_claimed_qty -%}{%- set cut.sent = true -%}{%- endif -%}
+{%- endfor -%}
+{%- set group = namespace(variations=false, others=0) -%}
+{%- set adjusted = doc.discount_amount or doc.get("taxes") or doc.rounding_adjustment -%}
+{%- set paid_ahead = (doc.total_advance or 0) / (doc.conversion_rate or 1) if doc.party_account_currency and doc.party_account_currency != doc.currency else (doc.total_advance or 0) -%}
+{%- for row in others -%}{%- set group.others = group.others + (row.amount or 0) -%}{%- endfor -%}
+
+<style>
+	{%- if claim %}
+	.print-format { orientation: Landscape; }
+	@page { size: landscape; }
+	@media screen { .print-format { max-width: 11.69in; } }
+	{%- endif %}
+	.muhick-claim { font-size: 11px; color: #1d2340; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+	.muhick-claim table { width: 100%; border-collapse: collapse; }
+	.print-format .muhick-claim td, .print-format .muhick-claim th { padding: 4px 6px !important; }
+	.muhick-claim table.band td { background: #0f1a4a; color: #ffffff; }
+	.print-format .muhick-claim table.band td { padding: 10px 12px !important; vertical-align: middle !important; }
+	.muhick-claim .title { font-size: 17px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; }
+	.muhick-claim .number { text-align: right; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+	.muhick-claim .number b { font-size: 13px; letter-spacing: 0; text-transform: none; }
+	.muhick-claim .number small { letter-spacing: 0; text-transform: none; color: #c9d3ea; }
+	.muhick-claim .stripe { height: 4px; background: #0b4ff3; background: -webkit-linear-gradient(left, #00d9a3, #09b2fe, #0b4ff3); background: linear-gradient(to right, #00d9a3, #09b2fe, #0b4ff3); }
+	.muhick-claim .stripe.end { margin-top: 16px; height: 3px; }
+	.muhick-claim table.facts { margin: 12px 0; }
+	.print-format .muhick-claim table.facts > tbody > tr > td { vertical-align: top !important; }
+	.muhick-claim td.to { width: 48%; border-left: 4px solid #00d9a3; background: #effaf6; }
+	.print-format .muhick-claim td.to { padding: 8px 12px !important; }
+	.muhick-claim .caption { color: #5a6485; font-size: 9.5px; letter-spacing: 1.5px; text-transform: uppercase; }
+	.muhick-claim .client { margin-top: 3px; font-size: 13px; font-weight: bold; color: #0f1a4a; }
+	.muhick-claim .address, .muhick-claim .muted { margin-top: 3px; color: #5a6485; }
+	.print-format .muhick-claim td.refs { padding: 0 0 0 14px !important; }
+	.print-format .muhick-claim table.refs td { padding: 2px 4px !important; border-bottom: 1px solid #e4e9f5; }
+	.muhick-claim table.refs td.label { width: 38%; color: #5a6485; }
+	.muhick-claim table.lines thead { display: table-header-group; }
+	.muhick-claim table.lines tr { page-break-inside: avoid; }
+	.muhick-claim table.lines th { background: #0f1a4a; color: #ffffff; font-size: 9.5px; font-weight: bold; border: 1px solid #0f1a4a; text-align: left; letter-spacing: 0.5px; }
+	.print-format .muhick-claim table.lines th { vertical-align: middle !important; }
+	.muhick-claim table.lines th.this { background: #0b4ff3; border-color: #0b4ff3; }
+	.muhick-claim table.lines th.group { text-align: center; text-transform: uppercase; letter-spacing: 1px; border-bottom-color: #3a4a8a; }
+	.muhick-claim table.lines th.num, .muhick-claim table.lines td.num { text-align: right; white-space: nowrap; }
+	.muhick-claim table.lines .centre { text-align: center; }
+	.muhick-claim table.lines td { border: 1px solid #c9d3ea; vertical-align: top; }
+	.muhick-claim table.lines tr.alt td { background: #f7f9fe; }
+	.muhick-claim table.lines td.this { background: #eef3fe; font-weight: bold; color: #0f1a4a; }
+	.muhick-claim table.lines tr.alt td.this { background: #e4ecfd; }
+	.muhick-claim table.lines tr.heading td { background: #effaf6; color: #0f1a4a; font-size: 9.5px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; border-left: 4px solid #00d9a3; }
+	.muhick-claim table.lines tr.total td { font-weight: bold; color: #0f1a4a; background: #e4e9f5; border-top: 2px solid #0f1a4a; }
+	.muhick-claim table.lines tr.total td.this { background: #d6e2fc; }
+	.muhick-claim .valuation { font-size: 10px; }
+	.muhick-claim .strong { font-weight: bold; color: #0f1a4a; }
+	.muhick-claim small.under { color: #5a6485; }
+	.muhick-claim .tag { color: #0b4ff3; font-size: 8.5px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
+	.muhick-claim .section { margin-top: 16px; margin-bottom: 6px; padding: 5px 10px; background: #effaf6; border-left: 4px solid #00d9a3; color: #0f1a4a; font-size: 10px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; }
+	.muhick-claim table.close { margin-top: 14px; page-break-inside: avoid; }
+	.print-format .muhick-claim table.close > tbody > tr > td { vertical-align: top !important; }
+	.print-format .muhick-claim td.notes { padding: 0 18px 0 0 !important; }
+	.muhick-claim td.summary { width: 42%; }
+	.print-format .muhick-claim td.summary { padding: 0 !important; }
+	.print-format .muhick-claim table.totals td { padding: 4px 8px !important; border-bottom: 1px solid #e4e9f5; }
+	.muhick-claim table.totals td.figure { text-align: right; white-space: nowrap; }
+	.muhick-claim table.totals tr.less td { color: #5a6485; }
+	.muhick-claim table.totals tr.subtotal td { font-weight: bold; color: #0f1a4a; border-top: 1px solid #8b95b5; }
+	.muhick-claim table.totals tr.due td { background: #0f1a4a; color: #ffffff; font-weight: bold; font-size: 12px; border-bottom: 0; }
+	.muhick-claim .note { margin-bottom: 8px; padding: 6px 10px; border-left: 4px solid #09b2fe; background: #f7f9fe; }
+	.muhick-claim .note.certified { border-left-color: #00d9a3; background: #effaf6; }
+	.muhick-claim .words { margin-top: 6px; color: #5a6485; font-style: italic; }
+	.muhick-claim .terms { margin-top: 12px; font-size: 10px; color: #3a4466; }
+	.muhick-claim table.signatures { margin-top: 18px; page-break-inside: avoid; }
+	.muhick-claim td.signer { width: 33%; vertical-align: top; }
+	.print-format .muhick-claim td.signer { padding: 0 12px 0 0 !important; }
+	.muhick-claim .role { color: #0f1a4a; font-size: 9.5px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; border-bottom: 2px solid #0b4ff3; padding-bottom: 3px; }
+	.print-format .muhick-claim table.sign td { padding: 9px 4px 2px 0 !important; vertical-align: bottom !important; }
+	.muhick-claim table.sign td.label { width: 30%; color: #5a6485; }
+	.muhick-claim table.sign td.line { border-bottom: 1px solid #8b95b5; }
+	.muhick-claim .stamp { margin-top: 8px; height: 62px; padding: 4px 6px; border: 1px dashed #8b95b5; }
+</style>
+
+<div class="muhick-claim">
+	{{ add_header(1, 1, doc, letter_head, no_letterhead, footer, print_settings, "<span></span>") }}
+	<table class="band">
+		<tr>
+			<td class="title">{{ title }}{% if doc.docstatus == 2 %} &middot; {{ _("Cancelled") }}{% endif %}</td>
+			{%- if claim and not invoiced %}
+			<td class="number">{{ _("Claim No.") }}<br><b>{{ doc.muhick_claim_no or "" }}</b><br><small>{{ doc.name }}</small></td>
+			{%- else %}
+			<td class="number">{{ _("Number") }}<br><b>{{ doc.name }}</b></td>
+			{%- endif %}
+		</tr>
+	</table>
+	<div class="stripe"></div>
+
+	<table class="facts">
+		<tr>
+			<td class="to">
+				<div class="caption">{{ _("To") }}</div>
+				<div class="client">{{ doc.customer_name or doc.customer or "" }}</div>
+				{%- if address %}<div class="address">{{ address }}</div>{% endif %}
+				{%- if doc.contact_display or doc.contact_mobile %}<div class="muted">{{ [doc.contact_display, doc.contact_mobile] | select | join(", ") }}</div>{% endif %}
+				{%- if doc.tax_id %}<div class="muted">{{ _("TIN") }}: {{ doc.tax_id }}</div>{% endif %}
+			</td>
+			<td class="refs">
+				<table class="refs">
+					<tr><td class="label">{{ _("Date") }}</td><td>{{ day(doc.posting_date) }}</td></tr>
+					{%- if project %}<tr><td class="label">{{ _("Project") }}</td><td>{{ project }}</td></tr>{% endif %}
+					{%- if milestone %}<tr><td class="label">{{ _("Milestone") }}</td><td>{{ milestone }}</td></tr>{% endif %}
+					{%- if claim and (doc.from_date or doc.to_date) %}<tr><td class="label">{{ _("Work Done") }}</td><td>{{ day(doc.from_date) }}{% if doc.from_date and doc.to_date %} &ndash; {% endif %}{{ day(doc.to_date) }}</td></tr>{% endif %}
+					{%- if claim and invoiced and doc.muhick_claim_no %}<tr><td class="label">{{ _("Claim No.") }}</td><td>{{ doc.muhick_claim_no }}</td></tr>{% endif %}
+					{%- if certified %}<tr><td class="label">{{ _("Client's Certificate") }}</td><td>{{ doc.muhick_certificate_no }}{% if doc.muhick_certificate_date %}, {{ day(doc.muhick_certificate_date) }}{% endif %}</td></tr>{% endif %}
+					{%- if doc.po_no %}<tr><td class="label">{{ _("Client's Order No.") }}</td><td>{{ doc.po_no }}</td></tr>{% endif %}
+					{%- if deliveries %}<tr><td class="label">{{ _("Delivery Note") }}</td><td>{{ deliveries | join(", ") }}</td></tr>{% endif %}
+					{%- if doc.is_return and doc.return_against %}<tr><td class="label">{{ _("Against Invoice") }}</td><td>{{ doc.return_against }}</td></tr>{% endif %}
+					{%- if (invoiced or not claim) and doc.due_date and not doc.is_return %}<tr><td class="label">{{ _("Due Date") }}</td><td>{{ day(doc.due_date) }}</td></tr>{% endif %}
+				</table>
+			</td>
+		</tr>
+	</table>
+
+	{%- if claim %}
+	<table class="lines valuation">
+		<thead>
+			<tr>
+				<th rowspan="2" class="centre" style="width: 5%">{{ _("No.") }}</th>
+				<th rowspan="2">{{ _("Description") }}</th>
+				<th rowspan="2" class="centre" style="width: 5%">{{ _("Unit") }}</th>
+				<th rowspan="2" class="num" style="width: 6%">{{ _("Contract Qty") }}</th>
+				<th rowspan="2" class="num" style="width: 8%">{{ _("Rate") }}</th>
+				<th colspan="2" class="group">{{ _("Claimed Before") }}</th>
+				<th colspan="2" class="group this">{{ _("Invoiced") if invoiced else _("This Claim") }}</th>
+				<th colspan="2" class="group">{{ _("To Date") }}</th>
+				<th rowspan="2" class="num" style="width: 5%">{{ _("Done") }}</th>
+			</tr>
+			<tr>
+				<th class="num" style="width: 6%">{{ _("Qty") }}</th>
+				<th class="num" style="width: 9%">{{ _("Amount") }}</th>
+				<th class="num this" style="width: 6%">{{ _("Qty") }}</th>
+				<th class="num this" style="width: 9%">{{ _("Amount") }}</th>
+				<th class="num" style="width: 6%">{{ _("Qty") }}</th>
+				<th class="num" style="width: 9%">{{ _("Amount") }}</th>
+			</tr>
+		</thead>
+		<tbody>
+			{%- for line in v.lines %}
+			{%- if line.variation and not group.variations %}
+			{%- set group.variations = true %}
+			<tr class="heading"><td colspan="12">{{ _("Approved Variations") }}</td></tr>
+			{%- endif %}
+			<tr{% if loop.index is even %} class="alt"{% endif %}>
+				<td class="centre">{{ line.item_no }}</td>
+				<td>{{ text(line.description) }}</td>
+				<td class="centre">{{ line.uom }}</td>
+				<td class="num">{{ number(line.contract) }}</td>
+				<td class="num">{{ amount(line.rate) }}</td>
+				<td class="num">{{ number(line.previous) }}</td>
+				<td class="num">{{ amount(line.previous_amount) }}</td>
+				<td class="num this">{{ number(line.this) }}</td>
+				<td class="num this">{{ amount(line.this_amount) }}</td>
+				<td class="num">{{ number(line.to_date) }}</td>
+				<td class="num">{{ amount(line.to_date_amount) }}</td>
+				<td class="num">{{ "%.0f" | format(line.percent) }}%</td>
+			</tr>
+			{%- endfor %}
+			<tr class="total">
+				<td colspan="5">{{ _("Total") }} ({{ doc.currency }})</td>
+				<td></td>
+				<td class="num">{{ amount(v.previous_amount) }}</td>
+				<td class="this"></td>
+				<td class="num this">{{ amount(v.this_amount) }}</td>
+				<td></td>
+				<td class="num">{{ amount(v.to_date_amount) }}</td>
+				<td></td>
+			</tr>
+		</tbody>
+	</table>
+	{%- endif %}
+
+	{%- if others %}
+	{%- if claim %}<div class="section">{{ _("Other Items") }}</div>{% endif %}
+	<table class="lines">
+		<thead>
+			<tr>
+				<th class="centre" style="width: 6%">{{ _("No.") }}</th>
+				<th>{{ _("Item") }}</th>
+				<th class="centre" style="width: 9%">{{ _("Unit") }}</th>
+				<th class="num this" style="width: 10%">{{ _("Quantity") }}</th>
+				<th class="num" style="width: 15%">{{ _("Rate") }}</th>
+				<th class="num" style="width: 17%">{{ _("Amount") }} ({{ doc.currency }})</th>
+			</tr>
+		</thead>
+		<tbody>
+			{%- for row in others %}
+			<tr{% if loop.index is even %} class="alt"{% endif %}>
+				<td class="centre">{{ loop.index }}</td>
+				<td>
+					<span class="strong">{{ row.item_name or row.item_code or "" }}</span>
+					{%- if row.item_code and row.item_name and row.item_code != row.item_name %}<br><small class="under">{{ row.item_code }}</small>{% endif %}
+					{%- if row.serial_no %}<br><small class="under">{{ _("Serial No.") }}: {{ row.serial_no | replace("\n", ", ") }}</small>{% endif %}
+				</td>
+				<td class="centre">{{ row.uom or row.stock_uom or "" }}</td>
+				<td class="num this">{{ number(row.qty) }}</td>
+				<td class="num">{{ amount(row.rate) }}</td>
+				<td class="num">{{ amount(row.amount) }}</td>
+			</tr>
+			{%- endfor %}
+		</tbody>
+	</table>
+	{%- endif %}
+
+	<table class="close">
+		<tr>
+			<td class="notes">
+				{%- if claim and not invoiced and not certified %}
+				<div class="note">{{ _("This claim is not an invoice. The invoice follows the client's certificate of the work above.") }}</div>
+				{%- endif %}
+				{%- if certified %}
+				<div class="note certified">
+					{{ _("Certified by the client on certificate {0}{1}.").format(doc.muhick_certificate_no, (", " ~ day(doc.muhick_certificate_date)) if doc.muhick_certificate_date else "") }}
+					{%- if cut.sent and (cut.claimed - cut.certified) | abs > 0.005 %}
+					<br>{{ _("Claimed {0}; certified {1}.").format(money(cut.claimed), money(cut.certified)) }}
+					{%- endif %}
+				</div>
+				{%- endif %}
+				{%- if claim and doc.muhick_retention_amount %}
+				<div class="muted">{{ _("Retention of {0}% is held on this claim's work and is paid on its release.").format("%g" | format(doc.muhick_retention_percent or 0)) }}</div>
+				{%- endif %}
+				{%- if doc.in_words and (invoiced or not claim) %}<div class="words">{{ _("Total in words") }}: {{ doc.in_words }}</div>{% endif %}
+			</td>
+			<td class="summary">
+				<table class="totals">
+					{%- if claim %}
+					<tr><td>{{ _("Work done to date") }}</td><td class="figure">{{ money(v.to_date_amount) }}</td></tr>
+					<tr class="less"><td>{{ _("Less claimed before") }}</td><td class="figure">{{ money(v.previous_amount) }}</td></tr>
+					<tr class="subtotal"><td>{{ _("Work in this claim") }}</td><td class="figure">{{ money(v.this_amount) }}</td></tr>
+					{%- if others %}<tr><td>{{ _("Other items") }}</td><td class="figure">{{ money(group.others) }}</td></tr>{% endif %}
+					{%- elif adjusted %}
+					<tr><td>{{ _("Subtotal") }}</td><td class="figure">{{ money(doc.total) }}</td></tr>
+					{%- endif %}
+					{%- if doc.discount_amount %}<tr class="less"><td>{{ _("Less discount") }}</td><td class="figure">{{ money(doc.discount_amount) }}</td></tr>{% endif %}
+					{%- for tax in doc.get("taxes") or [] %}
+					{%- set charged = tax.tax_amount_after_discount_amount or tax.tax_amount %}
+					{%- if charged %}<tr><td>{{ tax.description or tax.account_head }}</td><td class="figure">{{ money(charged) }}</td></tr>{% endif %}
+					{%- endfor %}
+					{%- if doc.rounding_adjustment %}<tr class="less"><td>{{ _("Rounding") }}</td><td class="figure">{{ money(doc.rounding_adjustment) }}</td></tr>{% endif %}
+					<tr class="subtotal"><td>{{ _("Total") }}{% if doc.get("taxes") %} {{ _("with tax") }}{% endif %}</td><td class="figure">{{ money(doc.rounded_total or doc.grand_total) }}</td></tr>
+					{%- if claim %}
+					{%- if v.retention %}<tr class="less"><td>{{ _("Less retention") }} ({{ "%g" | format(doc.muhick_retention_percent or 0) }}%)</td><td class="figure">{{ money(v.retention) }}</td></tr>{% endif %}
+					{%- if v.advance %}<tr class="less"><td>{{ _("Less advance recovered") }}</td><td class="figure">{{ money(v.advance) }}</td></tr>{% endif %}
+					<tr class="due"><td>{{ _("Amount due") }}</td><td class="figure">{{ money(v.net_due) }}</td></tr>
+					{%- elif paid_ahead and not doc.is_return %}
+					<tr class="less"><td>{{ _("Less advance") }}</td><td class="figure">{{ money(paid_ahead) }}</td></tr>
+					<tr class="due"><td>{{ _("Amount due") }}</td><td class="figure">{{ money((doc.rounded_total or doc.grand_total) - paid_ahead) }}</td></tr>
+					{%- endif %}
+				</table>
+			</td>
+		</tr>
+	</table>
+
+	{%- if doc.terms %}
+	<div class="section">{{ _("Terms") }}</div>
+	<div class="terms">{{ doc.terms }}</div>
+	{%- endif %}
+
+	<table class="signatures">
+		<tr>
+			{{ signature(_("Prepared By"), prepared_by) }}
+			{{ signature(_("Approved By")) }}
+			{%- if claim and not invoiced and not certified %}
+			{{ signature(_("Certified By (Client)"), stamp=true) }}
+			{%- else %}
+			{{ signature(_("Received By (Client)")) }}
+			{%- endif %}
+		</tr>
+	</table>
+	<div class="stripe end"></div>
+</div>

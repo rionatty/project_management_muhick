@@ -57,17 +57,11 @@ class ProjectBOQ(Document):
 			)
 
 	def on_cancel(self):
-		rows = [row.name for row in self.items]
-		claimed = frappe.db.sql(
-			"""
-			select c.name from `tabProject Claim Item` ci
-			inner join `tabProject Claim` c on c.name = ci.parent
-			where c.docstatus = 1 and ci.source_row in %(rows)s limit 1
-			""",
-			{"rows": tuple(rows) or ("",)},
-		)
-		if claimed:
-			frappe.throw(_("Claim {0} has been raised against this BOQ, so it cannot be cancelled.").format(claimed[0][0]))
+		from project_management_muhick.muhick_projects.project_billing import billed_on
+
+		invoice = billed_on([row.name for row in self.items])
+		if invoice:
+			frappe.throw(_("Invoice {0} bills lines of this BOQ, so it cannot be cancelled.").format(invoice))
 		if frappe.db.get_value("Project", self.project, "muhick_boq") == self.name:
 			frappe.db.set_value("Project", self.project, "muhick_boq", None)
 

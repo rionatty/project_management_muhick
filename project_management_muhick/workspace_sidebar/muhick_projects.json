@@ -558,8 +558,8 @@
    "collapsible": 1,
    "indent": 0,
    "keep_closed": 0,
-   "label": "Claim / Service Delivery Note",
-   "link_to": "Project Claim",
+   "label": "Claim / Sales Invoice",
+   "link_to": "Sales Invoice",
    "link_type": "DocType",
    "show_arrow": 0,
    "type": "Link"
@@ -1533,7 +1533,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Projects",
  "name": "Muhick Projects",

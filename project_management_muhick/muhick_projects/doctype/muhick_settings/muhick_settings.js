@@ -17,8 +17,6 @@ frappe.ui.form.on("Muhick Settings", {
 		["central_store_warehouse", "goods_in_transit_warehouse"].forEach((field) => {
 			frm.set_query(field, () => ({ filters: { is_group: 0 } }));
 		});
-		["claim_income_item", "subcontract_service_item"].forEach((field) => {
-			frm.set_query(field, () => ({ filters: { is_stock_item: 0, disabled: 0 } }));
-		});
+		frm.set_query("subcontract_service_item", () => ({ filters: { is_stock_item: 0, disabled: 0 } }));
 	},
 });

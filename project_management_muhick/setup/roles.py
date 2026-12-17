@@ -37,6 +37,8 @@ READ = ("read", "print", "email", "report")
 RAISE = (*READ, "write", "create", "share")
 SUBMIT = (*RAISE, "submit")
 APPROVE = (*READ, "write", "submit", "cancel")
+# picked on a form without opening the record
+SELECT = ("select",)
 
 # permissions the approval flows need on standard documents, beyond the standard ERPNext roles
 STANDARD_DOCTYPE_PERMISSIONS = {
@@ -68,6 +70,11 @@ STANDARD_DOCTYPE_PERMISSIONS = {
 	# Finance adds the landed cost of an import to the goods
 	"Landed Cost Voucher": {FM: (*SUBMIT, "cancel"), FO: SUBMIT},
 	"Delivery Note": {SK: RAISE, PRM: APPROVE, FM: APPROVE, FO: APPROVE},
+	# the Project Manager drafts a project's claim on the invoice and takes it to the client; Finance submits it, and any
+	# other invoice. The form reads the client and its receivable account as it fills itself in
+	"Sales Invoice": {PM: RAISE, COO: RAISE, FO: SUBMIT, FM: (*SUBMIT, "cancel")},
+	"Customer": {PM: READ, COO: READ},
+	"Account": {PM: SELECT, COO: SELECT},
 	# most stock entries are submitted directly by the storekeeper
 	"Stock Entry": {SK: SUBMIT, SSK: SUBMIT, PRM: APPROVE, FM: APPROVE, FO: APPROVE, PM: READ},
 	"Project": {GM: READ, FM: READ, FO: READ, PRM: READ, PRO: READ, SK: READ, SSK: READ, SE: READ},
@@ -115,9 +122,13 @@ def setup_standard_permissions():
 		for role, ptypes in role_perms.items():
 			if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0}):
 				continue
-			add_permission(doctype, role, 0)
+			first = "read" if "read" in ptypes else ptypes[0]
+			add_permission(doctype, role, 0, first)
+			if first != "read":
+				# a new rule reads by default
+				update_permission_property(doctype, role, 0, "read", 0, validate=False)
 			for ptype in ptypes:
-				if ptype != "read":
+				if ptype != first:
 					update_permission_property(doctype, role, 0, ptype, 1, validate=False)
 
 

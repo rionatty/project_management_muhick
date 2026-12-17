@@ -17,7 +17,6 @@ from project_management_muhick.utils.common import COO, FM, FO, GM, user_has_any
 
 # who sees the company's figures
 VIEWERS = (FM, FO, GM, COO, "Accounts Manager", "System Manager")
-CERTIFIED = ("Certified", "Invoiced", "Paid")
 GIVEN = ("Paid", "Accountability Submitted", "Accounted", "Closed")
 OPEN_PROJECT = ("not in", ("Cancelled", "Completed"))
 # expense postings that are nobody's spending: depreciation (equipment is charged by its hire) and stock revalued
@@ -216,12 +215,14 @@ def invoiced(company, start, end) -> float:
 
 
 def certified(company, start, end) -> float:
-	projects = frappe.get_all("Project", filters={"company": company}, pluck="name")
-	return _sum_of(
-		"Project Claim",
-		"certified_amount",
-		{"project": ("in", projects or [""]), "docstatus": 1, "status": ("in", CERTIFIED), "certificate_date": ("between", (start, end))},
+	"""Work the clients certified, by the certificate's date: the claims certified, invoiced or not, less credit notes."""
+	from project_management_muhick.muhick_projects.project_billing import certified_claims
+
+	claims = certified_claims(
+		"and inv.company = %(company)s and ifnull(inv.muhick_certificate_date, inv.posting_date) between %(start)s and %(end)s",
+		{"company": company, "start": start, "end": end},
 	)
+	return sum(flt(claim.work) for claim in claims)
 
 
 def orders_placed(company, start, end) -> float:
@@ -447,7 +448,7 @@ CARDS = {
 	"forecast_margin": (lambda company: sum(flt(row.forecast_margin) for row in project_costs(company)), "Currency", ("query-report", "Project Cost Report")),
 	"bid_securities": (bid_securities, "Currency", ("List", "Bank Instrument")),
 	"received_this_year": (lambda company: received_from_clients(company, year_start(company), nowdate()), "Currency", ("List", "Payment Entry")),
-	"certified_this_year": (lambda company: certified(company, year_start(company), nowdate()), "Currency", ("List", "Project Claim")),
+	"certified_this_year": (lambda company: certified(company, year_start(company), nowdate()), "Currency", ("List", "Sales Invoice")),
 	"orders_this_month": (lambda company: orders_placed(company, month_start(), nowdate()), "Currency", ("List", "Purchase Order")),
 	"bids_this_year": (lambda company: bid_spending(company, year_start(company), nowdate()), "Currency", ("List", "Sales Requisition")),
 	"fleet_this_month": (lambda company: fleet_spending(company, month_start(), nowdate()), "Currency", ("query-report", "Fuel Consumption")),
@@ -464,7 +465,7 @@ ROUTE_OPTIONS = {
 	"owed_on_orders": {"show": "Orders"},
 	"bid_securities": {"instrument_type": "Bid Security", "status": "Active"},
 	"received_this_year": {"payment_type": "Receive", "party_type": "Customer"},
-	"certified_this_year": {"status": "Certified"},
+	"certified_this_year": {"muhick_claim_no": [">", 0]},
 }
 
 

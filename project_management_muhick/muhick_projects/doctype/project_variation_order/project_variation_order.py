@@ -2,7 +2,7 @@
 # For license information, please see license.txt
 
 """Client variation: a change in quantity, value or scope after award.
-Approval changes the revised contract value, makes the new lines claimable and
+Approval changes the revised contract value, makes the new lines billable on the project's invoices and
 raises a Project Budget Revision for the cost side, so the Original Budget is never overwritten."""
 
 from collections import defaultdict
@@ -70,16 +70,11 @@ class ProjectVariationOrder(Document):
 		)
 
 	def on_cancel(self):
-		rows = tuple(r.name for r in self.items) or ("",)
-		claimed = frappe.db.sql(
-			"""
-			select c.name from `tabProject Claim Item` ci inner join `tabProject Claim` c on c.name = ci.parent
-			where c.docstatus = 1 and ci.source_row in %(rows)s limit 1
-			""",
-			{"rows": rows},
-		)
-		if claimed:
-			frappe.throw(_("Claim {0} includes this variation, so it cannot be cancelled.").format(claimed[0][0]))
+		from project_management_muhick.muhick_projects.project_billing import billed_on
+
+		invoice = billed_on([r.name for r in self.items])
+		if invoice:
+			frappe.throw(_("Invoice {0} bills lines of this variation, so it cannot be cancelled.").format(invoice))
 		if self.budget_revision:
 			docstatus = frappe.db.get_value("Project Budget Revision", self.budget_revision, "docstatus")
 			if docstatus == 1:

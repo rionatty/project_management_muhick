@@ -162,7 +162,7 @@ def _announce_completion(task, before):
 	if phase_done(task) and not (before and phase_done(before)):
 		notify(
 			[project_manager_of(task.project)],
-			_("Milestone {0} is complete. Raise the Service Delivery Note / Claim.").format(task.subject),
+			_("Milestone {0} is complete. Raise its claim: Create > Claim on the milestone.").format(task.subject),
 			doc=frappe._dict(doctype="Task", name=task.name),
 		)
 

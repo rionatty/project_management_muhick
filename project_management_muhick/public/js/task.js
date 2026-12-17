@@ -22,11 +22,16 @@ frappe.ui.form.on("Task", {
 				),
 			__("Create")
 		);
+		// a claim is the project's draft invoice of the milestone's BOQ lines; a section is no milestone
+		if (frm.doc.parent_task) {
+			return;
+		}
 		const done = frm.doc.status === "Completed" || flt(frm.doc.progress) >= 100;
+		const claim = () => new_claim(frm.doc.project, frm.doc.name);
 		if (frm.doc.muhick_is_billing_milestone && done && !frm.doc.muhick_billing_status) {
-			frm.add_custom_button(__("Create Claim"), () => {
-				frappe.new_doc("Project Claim", { project: frm.doc.project, phase: frm.doc.name });
-			}).addClass("btn-primary");
+			frm.add_custom_button(__("Create Claim"), claim).addClass("btn-primary");
+		} else {
+			frm.add_custom_button(__("Claim"), claim, __("Create"));
 		}
 	},
 
@@ -81,4 +86,16 @@ function show_milestone_overview(frm) {
 				: `<p class="text-muted">${__("The approved activity plan lists no items for this milestone.")}</p>`;
 			field.$wrapper.html(html);
 		});
+}
+
+// a claim is the project's draft invoice, for the client of the project; its lines come from Get BOQ Lines
+function new_claim(project, phase) {
+	frappe.db.get_value("Project", project, ["customer", "company"]).then(({ message }) => {
+		frappe.new_doc("Sales Invoice", {
+			customer: message.customer,
+			company: message.company,
+			project: project,
+			muhick_phase: phase || "",
+		});
+	});
 }

@@ -26,6 +26,9 @@ DRAFT, APPROVED, REJECTED, CANCELLED = "Draft", "Approved", "Rejected", "Cancell
 P_COO, P_FM, P_GM, P_PRM = "Pending COO", "Pending Finance Manager", "Pending General Manager", "Pending Procurement Manager"
 SUBMIT, APPROVE, REJECT, CANCEL = "Submit for Approval", "Approve", "Reject", "Cancel"
 DIRECT = "Submit"
+# a project's claim on its draft invoice
+WITH_CLIENT, CERTIFIED, INVOICED = "With Client", "Certified", "Invoiced"
+SEND_TO_CLIENT, RECORD_CERTIFICATE, REVISE = "Send to Client", "Record Certificate", "Revise"
 
 # every state used below and its list-view colour
 STATE_STYLES = {
@@ -44,11 +47,16 @@ STATE_STYLES = {
 	"Pending Acceptance": "Warning",
 	"Accepted": "Success",
 	"Returned": "Danger",
+	WITH_CLIENT: "Info",
+	CERTIFIED: "Primary",
+	INVOICED: "Success",
 }
 ACTIONS = [
 	SUBMIT, DIRECT, APPROVE, REJECT, CANCEL, "Issue RFQ", "Submit Evaluation", "Submit for Acceptance",
-	"Accept", "Return", "Select Supplier",
+	"Accept", "Return", "Select Supplier", SEND_TO_CLIENT, RECORD_CERTIFICATE, REVISE,
 ]
+# a workflow that keeps the document's own status in the lists: an invoice stays Unpaid, Overdue or Paid there
+KEEP_STATUS = ("Sales Invoice",)
 
 PENDING_STATES = (P_COO, P_FM, P_GM, P_PRM, P_HOS, P_ADM, "Pending Acceptance")
 
@@ -472,6 +480,32 @@ def _delivery_note():
 	return states, transitions
 
 
+def _sales_invoice():
+	"""A project's claim is its draft invoice: the Project Manager sends it to the client, sets the quantities the client
+	certified and records the certificate; Finance then submits it. Any other invoice Finance submits as before. Invoices
+	the system submits itself are not stopped: a workflow does not stop a document submitted from code."""
+	raisers = [PM, COO]
+	finance = [FO, FM, "Accounts User", "Accounts Manager"]
+	claim = "doc.muhick_claim_no"
+	states = (
+		_state(DRAFT, 0, *raisers, *finance)
+		+ _state(WITH_CLIENT, 0, *raisers)
+		+ _state(CERTIFIED, 0, *finance)
+		+ _state(INVOICED, 1, *finance)
+		+ _state(CANCELLED, 2, FM, "Accounts Manager")
+	)
+	transitions = (
+		_t(DRAFT, SEND_TO_CLIENT, WITH_CLIENT, raisers, claim)
+		+ _t(DRAFT, DIRECT, INVOICED, finance, f"not {claim}")
+		+ _t(WITH_CLIENT, RECORD_CERTIFICATE, CERTIFIED, raisers)
+		+ _t(WITH_CLIENT, REVISE, DRAFT, raisers)
+		+ _t(CERTIFIED, DIRECT, INVOICED, finance)
+		+ _t(CERTIFIED, REVISE, DRAFT, [*raisers, *finance])
+		+ _t(INVOICED, CANCEL, CANCELLED, [FM, "Accounts Manager"])
+	)
+	return states, transitions
+
+
 def _stock_entry():
 	"""Most stock entries are submitted directly. Two need approval first: a return of materials
 	from a site store (Procurement Manager) and a disposal (Finance)."""
@@ -593,6 +627,8 @@ def get_workflows():
 		# stores
 		"Delivery Note": _delivery_note(),
 		"Stock Entry": _stock_entry(),
+		# a project's claim, then its invoice
+		"Sales Invoice": _sales_invoice(),
 		# finance: weekly or monthly payment plan, expense claims
 		"Payment Plan": _chain([FO, FM], [(P_FM, FM), (P_GM, GM)], post_approval_editors=[FO, FM]),
 		"Reimbursement Claim": _reimbursement_claim(),
@@ -663,6 +699,7 @@ def setup_workflows(force=False, doctypes=None):
 			workflow_name=name,
 			document_type=doctype,
 			is_active=0 if active_elsewhere else 1,
+			override_status=1 if doctype in KEEP_STATUS else 0,
 			# built-in workflow emails need an outgoing email account; the app sends its own alerts
 			send_email_alert=0,
 			workflow_state_field="workflow_state",

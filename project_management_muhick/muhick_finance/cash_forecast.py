@@ -96,8 +96,18 @@ def _owed(table, company):
 
 
 def _client_invoices(company, add):
-	for due_date, owed in _owed("Sales Invoice", company):
-		add(due_date, owed)
+	"""What clients owe by its due date, but the retention held on a claim: that comes back with the end of the defects
+	liability period (_retention_due_back)."""
+	for due_date, owed, retention in frappe.db.sql(
+		"""
+		select due_date, case when party_account_currency = %(currency)s then outstanding_amount
+			else outstanding_amount * conversion_rate end,
+			ifnull(muhick_retention_amount, 0) * conversion_rate
+		from `tabSales Invoice` where docstatus = 1 and company = %(company)s and outstanding_amount > 0
+		""",
+		{"company": company, "currency": figures.currency_of(company)},
+	):
+		add(due_date, max(flt(owed) - max(flt(retention), 0), 0))
 
 
 def _supplier_invoices(company, add):
@@ -113,16 +123,13 @@ def credit_days(customer) -> int:
 
 
 def _certified_to_invoice(company, add):
-	"""Certificates the client signed and Muhick has not invoiced: paid on the client's terms from the certificate."""
-	projects = frappe.get_all("Project", filters={"company": company}, fields=["name", "customer"])
-	customer_of = {row.name: row.customer for row in projects}
-	for claim in frappe.get_all(
-		"Project Claim",
-		filters={"project": ("in", list(customer_of) or [""]), "docstatus": 1, "status": "Certified"},
-		fields=["project", "customer", "certificate_date", "net_certified"],
-	):
-		customer = claim.customer or customer_of.get(claim.project)
-		add(add_days(claim.certificate_date or nowdate(), credit_days(customer)), claim.net_certified)
+	"""Claims the client has certified and Finance has not yet invoiced: paid on the client's terms from the certificate,
+	less the retention held and the advance recovered."""
+	from project_management_muhick.muhick_projects.project_billing import certified_claims
+
+	for claim in certified_claims("and inv.company = %(company)s and inv.docstatus = 0", {"company": company}):
+		due = flt(claim.grand_total) - flt(claim.retention) - flt(claim.advance)
+		add(add_days(claim.certified_on or nowdate(), credit_days(claim.customer)), due)
 
 
 def _retention_due_back(company, add):

@@ -96,7 +96,7 @@ def execute(filters=None):
 	section(_("Projects"))
 	costs = figures.project_costs(company, refresh=True)
 	today(_("Contract value of open projects"), figures.contract_value(company), UP, ("query-report", "Project Cost Report"))
-	flow(_("Certified"), figures.certified, UP, ("List", "Project Claim"))
+	flow(_("Certified"), figures.certified, UP, ("List", "Sales Invoice"))
 	flow(_("Invoiced to clients"), figures.invoiced, UP, ("List", "Sales Invoice"))
 	today(_("Budget of open projects"), sum(flt(row.total_current_budget) for row in costs), NEUTRAL, ("query-report", "Project Cost Report"))
 	today(_("Committed"), sum(flt(row.total_committed) for row in costs), NEUTRAL, ("query-report", "Project Cost Report"))

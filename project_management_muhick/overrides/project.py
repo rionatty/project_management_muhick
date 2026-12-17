@@ -12,7 +12,6 @@ from project_management_muhick.utils import calc
 from project_management_muhick.utils.common import COO, PM, get_settings, require_roles
 
 STAGES = ("Planning", "Execution", "Practical Completion", "Full Completion")
-CERTIFIED = ("Certified", "Invoiced", "Paid")
 
 
 # ------------------------------------------------------------------ doc events
@@ -138,7 +137,10 @@ def update_progress(project):
 
 
 def update_position(project):
-	"""Contract value, certified work, retention and advance recovery from the source documents."""
+	"""Contract value, certified work, retention and advance recovery from the source documents: the variations, the claims
+	the client has certified (invoices of BOQ lines) and the releases of retention."""
+	from project_management_muhick.muhick_projects.project_billing import certified_claims
+
 	p = frappe.db.get_value(
 		"Project",
 		project,
@@ -150,11 +152,7 @@ def update_position(project):
 	)
 	if not p:
 		return
-	claims = frappe.get_all(
-		"Project Claim",
-		filters={"project": project, "docstatus": 1, "status": ("in", CERTIFIED)},
-		fields=["claim_type", "certified_amount", "certified_retention", "certified_advance_recovery"],
-	)
+	claims = certified_claims("and inv.project = %(project)s", {"project": project})
 	variations = sum(
 		flt(v)
 		for v in frappe.get_all("Project Variation Order", filters={"project": project, "docstatus": 1}, pluck="total_amount")
@@ -171,12 +169,9 @@ def update_position(project):
 		{
 			"muhick_approved_variations": variations,
 			"muhick_revised_contract_value": flt(p.muhick_contract_value) + variations,
-			# an advance claim is money received early, not work certified
-			"muhick_certified_to_date": flt(p.muhick_opening_certified)
-			+ sum(flt(c.certified_amount) for c in claims if c.claim_type != "Advance"),
-			"muhick_retention_held": flt(p.muhick_opening_retention_held) + sum(flt(c.certified_retention) for c in claims),
-			"muhick_advance_recovered": flt(p.muhick_opening_advance_recovered)
-			+ sum(flt(c.certified_advance_recovery) for c in claims),
+			"muhick_certified_to_date": flt(p.muhick_opening_certified) + sum(flt(c.work) for c in claims),
+			"muhick_retention_held": flt(p.muhick_opening_retention_held) + sum(flt(c.retention) for c in claims),
+			"muhick_advance_recovered": flt(p.muhick_opening_advance_recovered) + sum(flt(c.advance) for c in claims),
 			"muhick_retention_released": flt(p.muhick_opening_retention_released) + released,
 		},
 		update_modified=False,

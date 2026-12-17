@@ -179,8 +179,17 @@ and certificates, retention, payments and the controls around them.
   agreement; a requisition for its advance, signed off by Finance and the General Manager and paid from the payment
   plan; and a service receipt note that gates the invoice, once its milestone is complete. The payment plan pays that
   invoice less its retention, until a Retention Release frees it, and less the advance it recovers.
-- Claims that mirror the BOQ, the client's certificate, the invoice, retention and its release,
-  variations, practical and full completion, the defects liability period and defects.
+- Claims on the standard Sales Invoice. Get BOQ Lines lists the lines of the project's BOQ and approved variations with
+  what has been claimed of each, and this period's quantities are typed. While a draft, the invoice is the claim: the
+  Project Manager sends it to the client (With Client), then sets the quantities the client certified and records the
+  certificate's number, date and signed copy (Certified), and Finance submits it as the invoice. A claim bills no more
+  of a line than the contract has: more is a variation. Retention is not taken off the invoice; it stays outstanding
+  until a Retention Release frees it. The advance is recovered through the invoice's Advances table, up to the
+  contract's share of the work. The Muhick Claim and Invoice print shows each line claimed before, in this claim and to
+  date, then the retention, the advance and the amount due; an invoice without BOQ lines prints its own lines. The BOQ's
+  certified quantities, the project's figures and the milestone's billing status follow the claims. Supply-only
+  projects invoice from the delivery note, with no claim.
+- Variations, practical and full completion, the defects liability period and defects.
 - Site reports, site meetings, a document register, equipment allocation and logs, warranties.
 - A site report brings each milestone with its group tasks and subtasks, as on the schedule, and progress is entered on
   each task. What sits above a task adds up. Submitting moves the tasks it changed, with their status and the date they
@@ -638,8 +647,8 @@ again: it only creates what is missing.
 
 1. **Muhick Settings**
    - Projects: parent warehouse for site stores (a group), central store, goods-in-transit warehouse.
-   - Billing: the item used on certificate invoices, the item used on subcontract invoices, and the
-     retention invoicing method (confirm with Finance).
+   - Invoicing: the item used on subcontract invoices. A claim's lines go to the Company's Default Income Account
+     and the project's cost centre unless Finance changes them on the draft.
    - Approvals: limits by value and risk, allowed hours per approval step, escalation role.
    - Controls and Procurement and Payments: each control is Off, Warn or Block. They start on Warn.
    - On the Company, set Staff Advance Account. Give each person who takes cash an Employee record, with their user on it.
@@ -714,7 +723,8 @@ again: it only creates what is missing.
   a later migrate will not overwrite them. To recreate them from code:
   `bench --site your-site execute project_management_muhick.setup.workflows.setup_workflows --kwargs "{'force': True}"`.
 - **Standard documents get approval workflows**: Material Request, Purchase Order, Purchase
-  Receipt, Delivery Note and Stock Entry. Supplier quotations are approved through the Supplier Evaluation. A stock entry is submitted directly unless
+  Receipt, Delivery Note, Stock Entry and Sales Invoice (a claim goes Draft, With Client, Certified, then Finance
+  submits it; any other invoice Finance submits from Draft). Supplier quotations are approved through the Supplier Evaluation. A stock entry is submitted directly unless
   it is a return from a site store or a disposal. Documents that ERPNext submits by itself (for
   example automatic reorder requests) skip the approval steps.
 - **Workflow emails are off** because they need an outgoing email account. Approvers get in-system

@@ -49,6 +49,7 @@ doctype_js = {
 	"Supplier Quotation": "public/js/supplier_quotation.js",
 	"Supplier": "public/js/supplier.js",
 	"Sales Order": "public/js/sales_order.js",
+	"Sales Invoice": "public/js/sales_invoice.js",
 	"Stock Entry": "public/js/stock_entry.js",
 	"Task": "public/js/task.js",
 	"Lead": "public/js/lead.js",
@@ -66,6 +67,7 @@ jinja = {
 	"methods": [
 		"project_management_muhick.muhick_projects.estimate.budget_summary",
 		"project_management_muhick.muhick_projects.estimate.bid_budget",
+		"project_management_muhick.muhick_projects.project_billing.claim_valuation",
 	]
 }
 
@@ -217,9 +219,15 @@ doc_events = {
 	"Warehouse": {
 		"validate": "project_management_muhick.overrides.stock.validate_warehouse",
 	},
+	# a project's claim is its draft invoice
 	"Sales Invoice": {
-		"on_submit": "project_management_muhick.overrides.accounts.on_submit_sales_invoice",
-		"on_cancel": "project_management_muhick.overrides.accounts.on_cancel_sales_invoice",
+		"before_validate": "project_management_muhick.muhick_projects.project_billing.before_validate",
+		"validate": "project_management_muhick.muhick_projects.project_billing.validate",
+		"before_submit": "project_management_muhick.muhick_projects.project_billing.before_submit",
+		"on_update": ["project_management_muhick.muhick_projects.project_billing.on_update", _track],
+		"on_submit": ["project_management_muhick.overrides.accounts.on_submit_sales_invoice", "project_management_muhick.muhick_projects.project_billing.after_change", _track],
+		"on_cancel": ["project_management_muhick.overrides.accounts.on_cancel_sales_invoice", "project_management_muhick.muhick_projects.project_billing.after_change", _track],
+		"after_delete": "project_management_muhick.muhick_projects.project_billing.after_change",
 	},
 	"Sales Order": {
 		"on_submit": [
