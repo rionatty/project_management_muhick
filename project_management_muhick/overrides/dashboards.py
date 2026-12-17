@@ -78,10 +78,10 @@ def get_purchase_order_dashboard(data):
 
 
 def get_task_dashboard(data):
-	"""On a milestone (a group task), the documents raised against it."""
+	"""On a milestone (a group task), the documents raised against it; a request that lists it among its milestones."""
 	data.setdefault("non_standard_fieldnames", {}).update(
 		{
-			"Material Request": "muhick_phase", "Stock Entry": "muhick_phase", "Sales Invoice": "muhick_phase",
+			"Material Request": "milestone", "Stock Entry": "muhick_phase", "Sales Invoice": "muhick_phase",
 			"Labour Schedule": "phase", "Casual Sheet": "phase", "Project Requisition": "phase", "Subcontract RFQ": "phase",
 		}
 	)

@@ -36,6 +36,13 @@ class ProcurementReport(Document):
 		)
 		if not request:
 			frappe.throw(_("Material Request {0} not found.").format(self.material_request))
+		# the request's milestones, one or several; the first is its main one
+		milestones = frappe.get_all(
+			"Milestone Detail",
+			filters={"parent": self.material_request, "parenttype": "Material Request", "parentfield": "muhick_milestones"},
+			pluck="milestone",
+			order_by="idx asc",
+		) or [m for m in [request.muhick_phase] if m]
 		self.update(
 			{
 				"company": request.company,
@@ -45,6 +52,7 @@ class ProcurementReport(Document):
 				"report_date": nowdate(),
 			}
 		)
+		self.set("milestones", [{"milestone": milestone} for milestone in milestones])
 		lines = frappe.get_all(
 			"Material Request Item",
 			filters={"parent": self.material_request},

@@ -742,10 +742,11 @@ def budgeted_quantities(project, items=None, milestone=None) -> tuple[dict, set]
 def quantity_to_date(project, items, exclude_request=None, milestone=None) -> dict:
 	"""{item: stock quantity} asked for or bought on the project: approved purchase requests (a stopped one
 	for what was ordered from it), and orders and invoices raised without a request or order behind them.
-	With a milestone, only the requests raised for it: nothing else names one."""
+	With a milestone, only the request lines for it: nothing else names one. A line is for its own milestone, a line of
+	a request raised before lines had one for its request's."""
 	if not items:
 		return {}
-	by_milestone = "and mr.muhick_phase = %(milestone)s" if milestone else ""
+	by_milestone = "and ifnull(nullif(mri.muhick_phase, ''), mr.muhick_phase) = %(milestone)s" if milestone else ""
 	queries = [
 		f"""
 		select mri.item_code,
@@ -788,22 +789,31 @@ def quantity_to_date(project, items, exclude_request=None, milestone=None) -> di
 	return total
 
 
-def quantity_overruns(project, quantities, milestone=None, exclude_request=None) -> list[str]:
-	"""Each budgeted item a document takes over its budgeted quantity; quantities: {item: stock quantity
-	it adds}. An item the budget places in milestones is counted within the document's milestone; any other over
-	the whole project. An item placed only in other milestones is left to the request's phase check."""
-	budgeted, placed = budgeted_quantities(project, set(quantities), milestone)
-	counted = set(quantities) & set(budgeted)
-	to_date = dict(quantity_to_date(project, counted - placed, exclude_request))
-	to_date.update(quantity_to_date(project, counted & placed, exclude_request, milestone))
-	over = []
-	for item, total in calc.quantity_excess(budgeted, to_date, quantities).items():
-		if item in placed:
-			subject = frappe.db.get_value("Task", milestone, "subject")
+def quantity_overruns(project, by_milestone, exclude_request=None) -> list[str]:
+	"""Each budgeted item a document takes over its budgeted quantity; by_milestone: {milestone: {item: stock quantity
+	it adds}}, the document's lines by the milestone each is for (None for lines in none). An item the budget places in
+	milestones is counted within its line's milestone; any other over the whole project, all lines together. An item
+	placed only in other milestones is left to the request's phase check."""
+	over, whole = [], defaultdict(float)
+	for milestone, quantities in by_milestone.items():
+		budgeted, placed = budgeted_quantities(project, set(quantities), milestone) if milestone else ({}, set())
+		for item, qty in quantities.items():
+			if item not in placed:
+				whole[item] += qty
+		within = {item: qty for item, qty in quantities.items() if item in placed}
+		counted = set(within) & set(budgeted)
+		if not counted:
+			continue
+		to_date = quantity_to_date(project, counted, exclude_request, milestone)
+		subject = frappe.db.get_value("Task", milestone, "subject")
+		for item, total in calc.quantity_excess(budgeted, to_date, within).items():
 			over.append(
 				_("{0}: {1} requested to date for {2} against {3} budgeted for it").format(_item_label(item), f"{total:g}", subject, f"{budgeted[item]:g}")
 			)
-		else:
+	if whole:
+		budgeted = budgeted_quantities(project, set(whole))[0]
+		to_date = quantity_to_date(project, set(whole) & set(budgeted), exclude_request)
+		for item, total in calc.quantity_excess(budgeted, to_date, whole).items():
 			over.append(_("{0}: {1} requested or ordered to date against {2} budgeted").format(_item_label(item), f"{total:g}", f"{budgeted[item]:g}"))
 	return over
 
@@ -881,8 +891,13 @@ def unplaced_stages(project, names=()) -> list:
 
 def with_quantities(project, status, remarks, quantities, milestone=None, exclude_request=None) -> tuple[str, str]:
 	"""A value check's result with the quantities checked too: an item over its budgeted quantity is over
-	budget however much its cost code has left."""
-	over = quantity_overruns(project, quantities, milestone, exclude_request)
+	budget however much its cost code has left. quantities: {item: stock quantity}, all for the milestone given."""
+	return with_milestone_quantities(project, status, remarks, {milestone: quantities}, exclude_request)
+
+
+def with_milestone_quantities(project, status, remarks, by_milestone, exclude_request=None) -> tuple[str, str]:
+	"""with_quantities for a document whose lines are for several milestones: {milestone: {item: stock quantity}}."""
+	over = quantity_overruns(project, by_milestone, exclude_request)
 	if not over:
 		return status, remarks
 	return (status if status == "Not Budgeted" else "Exceeds Budget"), "; ".join(filter(None, [remarks, *over]))

@@ -13,11 +13,15 @@ from collections import defaultdict
 
 import frappe
 from frappe import _
-from frappe.utils import flt, getdate, nowdate
+from frappe.utils import escape_html, flt, getdate, nowdate
 
 from project_management_muhick.muhick_projects import budget_engine
 from project_management_muhick.muhick_projects.utils import check_phase, get_phases, phase_done
 from project_management_muhick.utils.common import get_settings
+
+# the milestones a request takes its items from; each line keeps the one it is for (muhick_phase on the line), and the
+# first one chosen is the request's main milestone (muhick_phase on the request), which lists and other documents read
+MILESTONES = "muhick_milestones"
 
 
 def validate(doc, method=None):
@@ -33,6 +37,7 @@ def validate(doc, method=None):
 		doc.muhick_budget_remarks = ""
 		return
 
+	_set_milestones(doc, project)
 	_set_cost_codes(doc, project)
 	_check_budget(doc, project)
 	_check_brands(doc, project)
@@ -73,10 +78,53 @@ def _resolve_project(doc):
 	return doc.get("muhick_project")
 
 
+def _set_milestones(doc, project):
+	"""The milestones the request takes its items from: those chosen and any a line is for, the first of them the main
+	one. A line with none is for the chosen milestone the budget places its item in, else for the first chosen."""
+	chosen = [row.milestone for row in doc.get(MILESTONES) or [] if row.milestone]
+	if not chosen and doc.get("muhick_phase"):
+		# raised for one milestone: from the milestone itself, from the activity plan, for a store request's shortfall
+		chosen = [doc.muhick_phase]
+	for milestone in [row.get("muhick_phase") for row in doc.items]:
+		if milestone and milestone not in chosen:
+			chosen.append(milestone)
+	listed = {row.milestone for row in doc.get(MILESTONES) or []}
+	for milestone in chosen:
+		if milestone not in listed:
+			doc.append(MILESTONES, {"milestone": milestone})
+	doc.muhick_phase = chosen[0] if chosen else None
+	open_lines = [row for row in doc.items if not row.get("muhick_phase")]
+	if not chosen or not open_lines:
+		return
+	places = _item_places(project, {row.item_code for row in open_lines if row.item_code}) if len(chosen) > 1 else {}
+	for row in open_lines:
+		row.muhick_phase = next((m for m in chosen if m in places.get(row.item_code, ())), chosen[0])
+
+
+def _line_milestone(doc, row):
+	return row.get("muhick_phase") or doc.get("muhick_phase")
+
+
+def _item_places(project, items) -> dict:
+	"""{item: the milestones the approved budget places it in, None for a line in none}."""
+	budget = budget_engine.get_approved_budget(project)
+	places = defaultdict(set)
+	if not budget or not items:
+		return places
+	place_of = budget_engine.line_places(project)
+	for line in frappe.get_all(
+		"Project Budget Line",
+		filters={"parent": budget, "parenttype": "Project Budget", "item_code": ("in", list(items))},
+		fields=["item_code", "stage", "phase"],
+	):
+		places[line.item_code].add(place_of(line))
+	return places
+
+
 def _set_cost_codes(doc, project):
 	for row in doc.items:
 		if not row.get("muhick_cost_code") and row.item_code:
-			row.muhick_cost_code = budget_engine.get_budget_cost_code(row.project or project, row.item_code, doc.get("muhick_phase"))
+			row.muhick_cost_code = budget_engine.get_budget_cost_code(row.project or project, row.item_code, _line_milestone(doc, row))
 
 
 def _row_amount(row, project) -> float:
@@ -100,11 +148,15 @@ def _check_budget(doc, project):
 	status, remarks = budget_engine.evaluate(
 		project, amounts, pending_requests=True, exclude_material_request=doc.name
 	)
+	# each line's quantity counts in the milestone it is for
+	by_milestone = defaultdict(lambda: defaultdict(float))
 	quantities = defaultdict(float)
 	for row in doc.items:
 		if row.item_code and (row.project or project) == project:
-			quantities[row.item_code] += budget_engine.row_stock_qty(row)
-	status, remarks = budget_engine.with_quantities(project, status, remarks, quantities, doc.get("muhick_phase"), doc.name)
+			qty = budget_engine.row_stock_qty(row)
+			by_milestone[_line_milestone(doc, row)][row.item_code] += qty
+			quantities[row.item_code] += qty
+	status, remarks = budget_engine.with_milestone_quantities(project, status, remarks, by_milestone, doc.name)
 	# a request has no supplier's price yet, so its items are checked and not their prices
 	doc.muhick_budget_status, doc.muhick_budget_remarks = budget_engine.with_items(
 		project, status, remarks, [(item, qty, 0, None) for item, qty in quantities.items()]
@@ -136,19 +188,21 @@ def _check_brands(doc, project):
 
 
 def _check_phase(doc, project):
-	"""Requests are raised per phase. A request for a later phase, or for items the budget places only
-	in other milestones, needs an explanation."""
+	"""Requests are raised per milestone. A request for a milestone later than the current one, or for items the
+	budget places only in other milestones than their line's, needs an explanation."""
 	doc.muhick_out_of_phase = 0
-	phase = doc.get("muhick_phase")
-	if not phase:
+	chosen = [row.milestone for row in doc.get(MILESTONES) or [] if row.milestone]
+	if not chosen:
 		return
-	check_phase(project, phase)
+	for milestone in chosen:
+		check_phase(project, milestone, _("Milestones"))
 	phases = get_phases(project)
 	current = next((p for p in phases if not phase_done(p)), None)
-	selected = next((p for p in phases if p.name == phase), None)
-	if current and selected and selected.name != current.name and selected.exp_start_date and current.exp_end_date:
-		if getdate(selected.exp_start_date) > getdate(current.exp_end_date):
-			doc.muhick_out_of_phase = 1
+	if current and current.exp_end_date:
+		for selected in phases:
+			if selected.name in chosen and selected.name != current.name and selected.exp_start_date:
+				if getdate(selected.exp_start_date) > getdate(current.exp_end_date):
+					doc.muhick_out_of_phase = 1
 	elsewhere = _budgeted_elsewhere(doc, project)
 	if elsewhere:
 		doc.muhick_out_of_phase = 1
@@ -157,26 +211,17 @@ def _check_phase(doc, project):
 
 
 def _budgeted_elsewhere(doc, project) -> list[str]:
-	"""The request's items that the approved budget places only in other milestones. A line in no milestone leaves
-	its item free to be requested in any."""
-	budget = budget_engine.get_approved_budget(project)
-	items = {row.item_code for row in doc.items if row.item_code}
-	if not doc.get("muhick_phase") or not budget or not items:
-		return []
-	place_of = budget_engine.line_places(project)
-	places = defaultdict(set)
-	for line in frappe.get_all(
-		"Project Budget Line",
-		filters={"parent": budget, "parenttype": "Project Budget", "item_code": ("in", list(items))},
-		fields=["item_code", "stage", "phase"],
-	):
-		places[line.item_code].add(place_of(line))
-	found = []
-	for item, where in places.items():
-		if doc.muhick_phase not in where and None not in where:
+	"""The request's items that the approved budget places only in other milestones than their line's. A line in no
+	milestone leaves its item free to be requested in any."""
+	lines = [(row.item_code, _line_milestone(doc, row)) for row in doc.items if row.item_code]
+	places = _item_places(project, {item for item, _milestone in lines})
+	found = {}
+	for item, milestone in lines:
+		where = places.get(item)
+		if milestone and where and milestone not in where and None not in where and item not in found:
 			subjects = sorted(frappe.db.get_value("Task", name, "subject") or name for name in where)
-			found.append(f"{item} ({', '.join(subjects)})")
-	return found
+			found[item] = f"{item} ({', '.join(subjects)})"
+	return list(found.values())
 
 
 def _note_stock_on_hand(doc):
@@ -247,6 +292,8 @@ def make_purchase_request(source_name: str):
 	shortfalls = _shortfalls(source)
 	if not shortfalls:
 		frappe.throw(_("The stores hold enough stock for this request."))
+	# the milestones of the lines short, each line still for its own
+	milestones = [m for m in dict.fromkeys(_line_milestone(source, s.row) for s in shortfalls) if m]
 	request = frappe.new_doc("Material Request")
 	request.update(
 		{
@@ -254,7 +301,8 @@ def make_purchase_request(source_name: str):
 			"company": source.company,
 			"schedule_date": source.schedule_date,
 			"muhick_project": source.get("muhick_project"),
-			"muhick_phase": source.get("muhick_phase"),
+			MILESTONES: [{"milestone": milestone} for milestone in milestones],
+			"muhick_phase": milestones[0] if milestones else None,
 			"muhick_request_origin": source.get("muhick_request_origin"),
 			"muhick_justification": _("Shortfall on store request {0}").format(source.name),
 		}
@@ -267,6 +315,7 @@ def make_purchase_request(source_name: str):
 				"qty": s.short,
 				"schedule_date": s.row.schedule_date,
 				"project": s.row.project,
+				"muhick_phase": _line_milestone(source, s.row),
 				"muhick_cost_code": s.row.get("muhick_cost_code"),
 			},
 		)
@@ -274,84 +323,106 @@ def make_purchase_request(source_name: str):
 
 
 @frappe.whitelist()
-def get_phase_items(project: str, phase: str, material_request: str | None = None) -> dict:
-	"""What a milestone still needs: what the approved activity plan lists for it and what the approved budget places in
-	it, less what other requests for it already ask for. Quantities are in each item's stock unit. With nothing to
-	load, a note says why."""
+def get_phase_items(project: str, phase: str | None = None, material_request: str | None = None, phases: str | list | None = None) -> dict:
+	"""What each milestone chosen still needs: what the approved activity plan lists for it and what the approved budget
+	places in it, less what other requests for it already ask for. Each row is for its milestone; quantities are in each
+	item's stock unit. A milestone with nothing to load has a note saying why."""
 	frappe.has_permission("Material Request", "create", throw=True)
 	frappe.get_doc("Project", project).check_permission("read")
-	check_phase(project, phase)
-	needs = _plan_needs(project, phase)
-	planned = {need["item_code"] for need in needs}
-	needs += [need for need in budget_engine.milestone_needs(project, phase) if need["item_code"] not in planned]
+	milestones = list(dict.fromkeys(m for m in (frappe.parse_json(phases) if phases else [phase]) if m))
+	if not milestones:
+		frappe.throw(_("Choose the milestones to take the items from."))
+	for milestone in milestones:
+		check_phase(project, milestone, _("Milestones"))
+	planned = _plan_needs(project, milestones)
+	requested = _requested(project, milestones, material_request)
+	today = getdate(nowdate())
+	warehouse = frappe.db.get_value("Project", project, "muhick_site_warehouse")
+	rows, notes = [], []
+	for milestone in milestones:
+		needs = planned.get(milestone, [])
+		listed = {need["item_code"] for need in needs}
+		needs += [need for need in budget_engine.milestone_needs(project, milestone) if need["item_code"] not in listed]
+		starts = frappe.db.get_value("Task", milestone, "exp_start_date")
+		before = len(rows)
+		for need in needs:
+			item_code = need["item_code"]
+			# what other requests ask for this milestone covers its needs in turn, an item under two cost codes too
+			covered = min(requested[(milestone, item_code)], flt(need["qty"]))
+			requested[(milestone, item_code)] -= covered
+			remaining = flt(need["qty"]) - covered
+			if remaining <= 1e-9:
+				continue
+			info = frappe.get_cached_value("Item", item_code, ["item_name", "stock_uom", "muhick_cost_code"], as_dict=True)
+			needed_on = need.get("required_by") or starts
+			rate = flt(need.get("rate"))
+			rows.append(
+				{
+					"item_code": item_code,
+					"item_name": info.item_name,
+					"description": info.item_name,
+					"qty": remaining,
+					"uom": info.stock_uom,
+					"stock_uom": info.stock_uom,
+					"conversion_factor": 1,
+					"stock_qty": remaining,
+					"rate": rate,
+					"amount": rate * remaining,
+					"schedule_date": max(getdate(needed_on), today) if needed_on else today,
+					"warehouse": warehouse,
+					"project": project,
+					"muhick_phase": milestone,
+					"muhick_cost_code": need.get("cost_code") or budget_engine.get_budget_cost_code(project, item_code, milestone) or info.muhick_cost_code,
+				}
+			)
+		if len(rows) == before:
+			note = _nothing_to_load(project, needs)
+			if len(milestones) > 1:
+				subject = frappe.db.get_value("Task", milestone, "subject") or milestone
+				note = f"{escape_html(subject)}: {note}"
+			notes.append(note)
+	return {"rows": rows, "note": "<br>".join(notes) or None}
+
+
+def _requested(project, milestones, exclude=None) -> defaultdict:
+	"""{(milestone, item): stock quantity} the project's other requests ask for these milestones, drafts too: each line
+	for its own milestone, a line of a request raised before lines had one for its request's."""
 	requested = defaultdict(float)
 	for r in frappe.db.sql(
 		"""
-		select mri.item_code, sum(mri.stock_qty) as qty
+		select ifnull(nullif(mri.muhick_phase, ''), mr.muhick_phase) as milestone, mri.item_code, sum(mri.stock_qty) as qty
 		from `tabMaterial Request Item` mri inner join `tabMaterial Request` mr on mr.name = mri.parent
-		where mr.docstatus < 2 and mr.muhick_project = %(project)s and mr.muhick_phase = %(phase)s
-			and mr.name != %(exclude)s
-		group by mri.item_code
+		where mr.docstatus < 2 and mr.muhick_project = %(project)s and mr.name != %(exclude)s
+			and ifnull(nullif(mri.muhick_phase, ''), mr.muhick_phase) in %(milestones)s
+		group by ifnull(nullif(mri.muhick_phase, ''), mr.muhick_phase), mri.item_code
 		""",
-		{"project": project, "phase": phase, "exclude": material_request or ""},
+		{"project": project, "milestones": tuple(milestones), "exclude": exclude or ""},
 		as_dict=True,
 	):
-		requested[r.item_code] = flt(r.qty)
-	today = getdate(nowdate())
-	starts = frappe.db.get_value("Task", phase, "exp_start_date")
-	warehouse = frappe.db.get_value("Project", project, "muhick_site_warehouse")
-	rows = []
-	for need in needs:
-		item_code = need["item_code"]
-		remaining = flt(need["qty"]) - requested[item_code]
-		if remaining <= 1e-9:
-			continue
-		requested[item_code] = max(requested[item_code] - flt(need["qty"]), 0)
-		info = frappe.get_cached_value("Item", item_code, ["item_name", "stock_uom", "muhick_cost_code"], as_dict=True)
-		needed_on = need.get("required_by") or starts
-		rate = flt(need.get("rate"))
-		rows.append(
-			{
-				"item_code": item_code,
-				"item_name": info.item_name,
-				"description": info.item_name,
-				"qty": remaining,
-				"uom": info.stock_uom,
-				"stock_uom": info.stock_uom,
-				"conversion_factor": 1,
-				"stock_qty": remaining,
-				"rate": rate,
-				"amount": rate * remaining,
-				"schedule_date": max(getdate(needed_on), today) if needed_on else today,
-				"warehouse": warehouse,
-				"project": project,
-				"muhick_cost_code": need.get("cost_code") or budget_engine.get_budget_cost_code(project, item_code, phase) or info.muhick_cost_code,
-			}
-		)
-	return {"rows": rows, "note": None if rows else _nothing_to_load(project, needs)}
+		requested[(r.milestone, r.item_code)] = flt(r.qty)
+	return requested
 
 
-def _plan_needs(project, phase) -> list:
-	"""What the approved activity plan lists for a milestone, local and imported: each item once, for all the activities
-	that need it, by the first date one does."""
+def _plan_needs(project, milestones) -> dict:
+	"""{milestone: what the approved activity plan lists for it}, local and imported: each item once, for all the
+	activities that need it, by the first date one does."""
 	from project_management_muhick.muhick_projects.doctype.project_activity_plan.project_activity_plan import plan_items
 
 	plan_name = frappe.db.get_value("Project Activity Plan", {"project": project, "docstatus": 1, "is_current": 1}, "name")
 	if not plan_name:
-		return []
+		return {}
 	plan = frappe.get_doc("Project Activity Plan", plan_name)
-	row = next((r for r in plan.phases if r.phase == phase), None)
-	if not row:
-		return []
-	needs = {}
+	phases = {row.phase_name: row for row in plan.phases if row.phase in milestones}
+	needs = defaultdict(dict)
 	for item, _source in plan_items(plan):
-		if item.phase_name != row.phase_name:
+		row = phases.get(item.phase_name)
+		if not row:
 			continue
-		need = needs.setdefault(item.item_code, {"item_code": item.item_code, "qty": 0, "required_by": item.required_by or row.planned_start})
+		need = needs[row.phase].setdefault(item.item_code, {"item_code": item.item_code, "qty": 0, "required_by": item.required_by or row.planned_start})
 		need["qty"] += flt(item.qty)
 		if item.required_by and str(item.required_by) < str(need["required_by"]):
 			need["required_by"] = item.required_by
-	return list(needs.values())
+	return {milestone: list(by_item.values()) for milestone, by_item in needs.items()}
 
 
 def _nothing_to_load(project, needs) -> str:

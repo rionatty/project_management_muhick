@@ -196,7 +196,7 @@ def get_milestone_overview(task: str) -> dict:
 					"""
 					select mri.item_code, sum(mri.stock_qty)
 					from `tabMaterial Request Item` mri inner join `tabMaterial Request` mr on mr.name = mri.parent
-					where mr.docstatus < 2 and mr.muhick_phase = %s
+					where mr.docstatus < 2 and ifnull(nullif(mri.muhick_phase, ''), mr.muhick_phase) = %s
 					group by mri.item_code
 					""",
 					(task,),

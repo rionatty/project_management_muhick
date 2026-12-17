@@ -64,10 +64,21 @@ def _gross(grand, net) -> float:
 	return flt(grand) / flt(net) if flt(net) else 1.0
 
 
-def _request_phases(requests) -> dict:
-	if not requests:
+def _request_phases(lines) -> dict:
+	"""{request line: the milestone it is for}: its own, or for a request raised before lines had one, its request's."""
+	lines = tuple({line for line in lines if line})
+	if not lines:
 		return {}
-	return dict(frappe.get_all("Material Request", filters={"name": ("in", list(requests))}, fields=["name", "muhick_phase"], as_list=True))
+	return dict(
+		frappe.db.sql(
+			"""
+			select mri.name, ifnull(nullif(mri.muhick_phase, ''), mr.muhick_phase)
+			from `tabMaterial Request Item` mri inner join `tabMaterial Request` mr on mr.name = mri.parent
+			where mri.name in %(lines)s
+			""",
+			{"lines": lines},
+		)
+	)
 
 
 # ------------------------------------------------------------------ committed and paid
@@ -97,11 +108,11 @@ def commitments(project, detail=None) -> dict:
 
 
 def _orders(project, add):
-	"""Approved orders, each line under the milestone of the request it came from, with the order's taxes. Paid is the
+	"""Approved orders, each line under the milestone of the request line it came from, with the order's taxes. Paid is the
 	larger of the order's advance and what was paid on its invoices, spread over its lines."""
 	lines = frappe.db.sql(
 		"""
-		select poi.parent as po, poi.material_request, poi.base_net_amount,
+		select poi.parent as po, poi.material_request_item, poi.base_net_amount,
 			greatest(ifnull(poi.billed_amt, 0), ifnull(poi.received_qty, 0) * ifnull(poi.rate, 0)) * ifnull(po.conversion_rate, 1) as used,
 			po.status, po.base_grand_total, po.base_net_total, po.advance_paid, po.party_account_currency, po.company, po.conversion_rate,
 			po.transaction_date
@@ -114,14 +125,14 @@ def _orders(project, add):
 	)
 	if not lines:
 		return
-	phases = _request_phases({line.material_request for line in lines if line.material_request})
+	phases = _request_phases(line.material_request_item for line in lines)
 	paid_on_invoices = _paid_on_order_invoices({line.po for line in lines})
 	for line in lines:
 		committed = (flt(line.used) if line.status == "Closed" else flt(line.base_net_amount)) * _gross(line.base_grand_total, line.base_net_total)
 		advance = budget_engine.in_company_currency(line.advance_paid, line.party_account_currency, line.company, line.conversion_rate)
 		paid = max(advance, paid_on_invoices.get(line.po, 0.0))
 		share = min(paid / flt(line.base_grand_total), 1.0) if flt(line.base_grand_total) > 0 else 0.0
-		add(phases.get(line.material_request), committed, committed * share, ("Purchase Order", line.po, line.transaction_date))
+		add(phases.get(line.material_request_item), committed, committed * share, ("Purchase Order", line.po, line.transaction_date))
 
 
 def _paid_on_order_invoices(orders) -> dict:
@@ -342,10 +353,10 @@ def needs(doc) -> dict:
 	wanted = defaultdict(lambda: defaultdict(float))
 	if doc.doctype == "Purchase Order":
 		gross = _gross(doc.base_grand_total, doc.base_net_total)
-		phases = _request_phases({row.material_request for row in doc.get("items") or [] if row.material_request})
+		phases = _request_phases(row.get("material_request_item") for row in doc.get("items") or [])
 		for row in doc.get("items") or []:
 			if row.project:
-				wanted[row.project][phases.get(row.material_request)] += flt(row.base_net_amount) * gross
+				wanted[row.project][phases.get(row.get("material_request_item"))] += flt(row.base_net_amount) * gross
 	elif doc.doctype == "Subcontract Agreement":
 		fallback = frappe.db.get_value("Subcontract RFQ", doc.subcontract_rfq, "phase") if doc.get("subcontract_rfq") else None
 		for phase, portion in _spread(doc.contract_amount, doc.get("milestones") or [], fallback):

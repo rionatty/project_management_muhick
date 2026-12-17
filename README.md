@@ -198,8 +198,12 @@ and certificates, retention, payments and the controls around them.
 
 **Procurement and stores**
 
-- Material Request raised per milestone ("Get Items from Milestone" loads what the plan lists for it and what
-  the budget places in it, less what other requests ask for),
+- Material Request raised for one or several milestones of the project (Milestones picks them; "Get Items from
+  Milestones" loads what the plan lists for each and what the budget places in it, less what other requests ask for).
+  Each line keeps the milestone it is for, shown on the table when the request has several; a line added by hand is
+  for the milestone the budget places its item in, else the first one chosen. The budget's quantities, the milestone
+  funds, the BOQ and the milestone's own page count each line in its milestone. The first milestone chosen stays on
+  the request as its main one (hidden), as before;
   routed by budget status and by type of request, with a stock check. Local and international procurement are
   for projects: a request with no project, for the company's own needs, goes the administration way whoever raises
   it.

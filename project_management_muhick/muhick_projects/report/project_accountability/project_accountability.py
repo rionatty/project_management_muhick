@@ -155,7 +155,7 @@ def purchases(project) -> list:
 	lines = frappe.get_all(
 		"Procurement Requisition Item",
 		filters={"project": project, "parenttype": "Procurement Requisition"},
-		fields=["parent", "qty", "base_amount", "budget_rate", "purchase_order", "material_request"],
+		fields=["parent", "qty", "base_amount", "budget_rate", "purchase_order", "material_request", "material_request_item"],
 	)
 	docs = (
 		frappe.get_all(
@@ -171,12 +171,22 @@ def purchases(project) -> list:
 	by_requisition = defaultdict(list)
 	for line in lines:
 		by_requisition[line.parent].append(line)
+	# each line under the milestone of the request line it came from, or of its request
 	requests = {line.material_request for line in lines if line.material_request}
+	request_lines = {line.material_request_item for line in lines if line.material_request_item}
 	phases = (
 		{r.name: r.muhick_phase for r in frappe.get_all("Material Request", filters={"name": ("in", list(requests))}, fields=["name", "muhick_phase"])}
 		if requests
 		else {}
 	)
+	if request_lines:
+		phases.update(
+			{
+				r.name: r.muhick_phase
+				for r in frappe.get_all("Material Request Item", filters={"name": ("in", list(request_lines))}, fields=["name", "muhick_phase"])
+				if r.muhick_phase
+			}
+		)
 	subjects = _subjects(phases.values())
 	order_names = list({line.purchase_order for line in lines if line.purchase_order})
 	orders = _orders(order_names)
@@ -201,7 +211,7 @@ def purchases(project) -> list:
 		given += sum(share * paid_on.get(invoice, 0) for invoice, share in shares.items())
 		spent = sum(share * flt(invoices[invoice].base_grand_total) for invoice, share in shares.items())
 		status = _purchase_status(doc, [orders[name] for name in names if name in orders])
-		milestones = {subjects.get(phases.get(line.material_request)) for line in own}
+		milestones = {subjects.get(phases.get(line.material_request_item) or phases.get(line.material_request)) for line in own}
 		rows.append(
 			{
 				"document_type": "Procurement Requisition",

@@ -3,11 +3,20 @@
 
 frappe.ui.form.on("Material Request", {
 	setup(frm) {
-		// a milestone (phase) is a group task of the project
-		frm.set_query("muhick_phase", () => ({
+		// a milestone (phase) is a group task of the project; a request takes its items from one or several
+		frm.set_query("muhick_milestones", () => ({
 			filters: { project: frm.doc.muhick_project || "", is_group: 1, parent_task: ["is", "not set"], status: ["!=", "Cancelled"] },
 		}));
+		// a line is for one of the request's milestones
+		frm.set_query("muhick_phase", "items", () => ({ filters: { name: ["in", chosen_milestones(frm)] } }));
 		frm.set_query("muhick_cost_code", "items", () => ({ filters: { disabled: 0 } }));
+	},
+
+	onload(frm) {
+		// raised from a milestone: it is the first one chosen
+		if (frm.is_new() && frm.doc.muhick_phase && !chosen_milestones(frm).length) {
+			frm.set_value("muhick_milestones", [{ milestone: frm.doc.muhick_phase }]);
+		}
 	},
 
 	refresh(frm) {
@@ -39,6 +48,7 @@ frappe.ui.form.on("Material Request", {
 			);
 		}
 		offer_phase_items(frm);
+		show_line_milestones(frm);
 		const status = frm.doc.muhick_budget_status;
 		if (status === "Exceeds Budget" || status === "Not Budgeted") {
 			// this request follows the longer approval route: COO, Finance Manager, General Manager
@@ -60,44 +70,80 @@ frappe.ui.form.on("Material Request", {
 	},
 
 	muhick_project(frm) {
+		// another project's milestones go with it
 		(frm.doc.items || []).forEach((row) => {
-			frappe.model.set_value(row.doctype, row.name, "project", frm.doc.muhick_project);
+			frappe.model.set_value(row.doctype, row.name, { project: frm.doc.muhick_project, muhick_phase: null });
 		});
-		frm.set_value("muhick_phase", null);
+		frm.set_value("muhick_milestones", []);
 	},
 
-	muhick_phase(frm) {
-		offer_phase_items(frm);
+	muhick_milestones(frm) {
+		milestones_changed(frm);
 	},
 });
 
-// as soon as the milestone is picked: a new request cannot be saved until it has items
+frappe.ui.form.on("Milestone Detail", {
+	muhick_milestones_remove(frm) {
+		milestones_changed(frm);
+	},
+});
+
+function chosen_milestones(frm) {
+	return (frm.doc.muhick_milestones || []).map((row) => row.milestone).filter(Boolean);
+}
+
+function milestones_changed(frm) {
+	// the first one chosen is the request's main milestone
+	frm.doc.muhick_phase = chosen_milestones(frm)[0] || null;
+	offer_phase_items(frm);
+	show_line_milestones(frm);
+}
+
+// as soon as the milestones are picked: a new request cannot be saved until it has items
 function offer_phase_items(frm) {
-	frm.remove_custom_button(__("Get Items from Milestone"));
-	if (frm.doc.docstatus === 0 && frm.doc.muhick_project && frm.doc.muhick_phase) {
-		frm.add_custom_button(__("Get Items from Milestone"), () => get_phase_items(frm));
+	frm.remove_custom_button(__("Get Items from Milestones"));
+	if (frm.doc.docstatus === 0 && frm.doc.muhick_project && chosen_milestones(frm).length) {
+		frm.add_custom_button(__("Get Items from Milestones"), () => get_phase_items(frm));
 	}
 }
 
-// what the approved activity plan and the budget have for this milestone, less what other requests already ask for
+// each line's milestone, shown on the table when the request has several (the setting stays with the table from one
+// request to the next)
+function show_line_milestones(frm) {
+	const grid = frm.fields_dict.items && frm.fields_dict.items.grid;
+	if (!grid || !grid.set_column_disp_in_list_view) {
+		return;
+	}
+	const several = new Set(chosen_milestones(frm)).size > 1;
+	if ((grid.column_disp_overrides || {}).muhick_phase !== (several ? 0 : 1)) {
+		grid.set_column_disp_in_list_view("muhick_phase", several);
+	}
+}
+
+// what the approved activity plan and the budget have for each milestone chosen, less what other requests already ask
+// for; each line keeps its milestone
 function get_phase_items(frm) {
 	frappe
 		.xcall("project_management_muhick.overrides.material_request.get_phase_items", {
 			project: frm.doc.muhick_project,
-			phase: frm.doc.muhick_phase,
+			phases: chosen_milestones(frm),
 			material_request: frm.is_new() ? null : frm.doc.name,
 		})
 		.then((result) => {
 			// a new request starts with an empty row
 			(frm.doc.items || []).filter((r) => !r.item_code).forEach((r) => frappe.model.clear_doc(r.doctype, r.name));
-			const present = new Set((frm.doc.items || []).map((r) => r.item_code));
-			const added = result.rows.filter((row) => !present.has(row.item_code));
+			const key = (milestone, item_code) => `${milestone || ""}\n${item_code}`;
+			const present = new Set((frm.doc.items || []).map((r) => key(r.muhick_phase || frm.doc.muhick_phase, r.item_code)));
+			const added = result.rows.filter((row) => !present.has(key(row.muhick_phase, row.item_code)));
 			added.forEach((row) => frm.add_child("items", { ...row, warehouse: row.warehouse || frm.doc.set_warehouse }));
 			frm.refresh_field("items");
 			if (added.length) {
-				frappe.show_alert({ message: __("{0} item(s) added for this milestone.", [added.length]), indicator: "green" });
-			} else {
-				frappe.msgprint(result.note || __("Nothing left to request for this milestone."));
+				frappe.show_alert({ message: __("{0} item(s) added from the milestones chosen.", [added.length]), indicator: "green" });
+			}
+			if (result.note) {
+				frappe.msgprint(result.note);
+			} else if (!added.length) {
+				frappe.msgprint(__("Nothing left to request for these milestones."));
 			}
 		});
 }

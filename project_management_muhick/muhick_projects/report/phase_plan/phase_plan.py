@@ -66,10 +66,10 @@ def execute(filters=None):
 	requested = defaultdict(float)
 	for r in frappe.db.sql(
 		"""
-		select mr.muhick_phase as phase, sum(mri.amount) as amount
+		select ifnull(nullif(mri.muhick_phase, ''), mr.muhick_phase) as phase, sum(mri.amount) as amount
 		from `tabMaterial Request Item` mri inner join `tabMaterial Request` mr on mr.name = mri.parent
-		where mr.docstatus = 1 and mr.muhick_project = %s and ifnull(mr.muhick_phase, '') != ''
-		group by mr.muhick_phase
+		where mr.docstatus = 1 and mr.muhick_project = %s and ifnull(nullif(mri.muhick_phase, ''), mr.muhick_phase) != ''
+		group by ifnull(nullif(mri.muhick_phase, ''), mr.muhick_phase)
 		""",
 		(filters.project,),
 		as_dict=True,

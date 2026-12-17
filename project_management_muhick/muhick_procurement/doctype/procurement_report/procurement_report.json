@@ -10,6 +10,7 @@
   "material_request",
   "project",
   "milestone",
+  "milestones",
   "company",
   "column_break_1",
   "required_by",
@@ -57,8 +58,16 @@
   {
    "fieldname": "milestone",
    "fieldtype": "Link",
-   "label": "Milestone / Phase",
+   "hidden": 1,
+   "label": "Main Milestone",
    "options": "Task",
+   "read_only": 1
+  },
+  {
+   "fieldname": "milestones",
+   "fieldtype": "Table MultiSelect",
+   "label": "Milestones",
+   "options": "Milestone Detail",
    "read_only": 1
   },
   {
@@ -143,7 +152,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-09 10:00:00.000000",
+ "modified": "2026-12-17 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Muhick Procurement",
  "name": "Procurement Report",

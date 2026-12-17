@@ -83,22 +83,24 @@ def set_quantities(project, rows):
 
 def document_totals(project, items) -> dict:
 	"""{field: {(item, milestone): quantity in stock unit}} from the project's submitted documents.
-	A document's milestone is the Type of the project milestone task it was raised against."""
+	A document's milestone is the Type of the project milestone task it was raised against; a request's line, the one
+	the line is for."""
 	params = {"project": project, "items": tuple(items)}
 	queries = {
 		"requested_qty": """
 			select i.item_code, t.type as phase, sum(i.stock_qty) as qty
 			from `tabMaterial Request Item` i inner join `tabMaterial Request` p on p.name = i.parent
-			left join `tabTask` t on t.name = p.muhick_phase
+			left join `tabTask` t on t.name = ifnull(nullif(i.muhick_phase, ''), p.muhick_phase)
 			where p.docstatus = 1 and p.status not in ('Stopped', 'Cancelled')
 				and i.project = %(project)s and i.item_code in %(items)s
 			group by i.item_code, t.type""",
-		# an order takes the milestone of the request it was raised from
+		# an order line takes the milestone of the request line it was raised from
 		"purchased_qty": """
 			select i.item_code, t.type as phase, sum(i.stock_qty) as qty
 			from `tabPurchase Order Item` i inner join `tabPurchase Order` p on p.name = i.parent
+			left join `tabMaterial Request Item` mri on mri.name = i.material_request_item
 			left join `tabMaterial Request` mr on mr.name = i.material_request
-			left join `tabTask` t on t.name = mr.muhick_phase
+			left join `tabTask` t on t.name = ifnull(nullif(mri.muhick_phase, ''), mr.muhick_phase)
 			where p.docstatus = 1 and i.project = %(project)s and i.item_code in %(items)s
 			group by i.item_code, t.type""",
 		"consumed_qty": """

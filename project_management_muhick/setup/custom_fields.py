@@ -156,7 +156,10 @@ MATERIAL_REQUEST = _chain(
 		dict(fieldname="muhick_request_origin", label="Request From", fieldtype="Select", options="\nProject\nDefects Liability\nSite Store\nUser Department\nAdministration\nFixed Asset", in_standard_filter=1),
 		ADMINISTRATION,
 		dict(fieldname="muhick_project", label="Project", fieldtype="Link", options="Project", in_standard_filter=1),
-		dict(fieldname="muhick_phase", label="Milestone / Phase", fieldtype="Link", options="Task", mandatory_depends_on="eval:doc.muhick_project && doc.muhick_request_origin=='Project'"),
+		# the milestones a request takes its items from, one or several; each line keeps the one it is for, and the
+		# first one chosen stays in the Main Milestone (hidden), which the lists and the milestone's own page read
+		dict(fieldname="muhick_milestones", label="Milestones", fieldtype="Table MultiSelect", options="Milestone Detail", mandatory_depends_on="eval:doc.muhick_project && doc.muhick_request_origin=='Project'"),
+		dict(fieldname="muhick_phase", label="Main Milestone", fieldtype="Link", options="Task", mandatory_depends_on="", hidden=1, read_only=1),
 		_col("muhick_project_column"),
 		dict(fieldname="muhick_budget_status", label="Budget Status", fieldtype="Select", options=BUDGET_STATUS, read_only=1, no_copy=1, in_standard_filter=1, allow_on_submit=1),
 		dict(fieldname="muhick_budget_remarks", label="Budget Check", fieldtype="Small Text", read_only=1, no_copy=1, allow_on_submit=1),
@@ -192,7 +195,11 @@ PURCHASE_INVOICE = _chain(
 CUSTOM_FIELDS = {
 	"Project": PROJECT,
 	"Material Request": MATERIAL_REQUEST,
-	"Material Request Item": [dict(COST_CODE)],
+	"Material Request Item": [
+		dict(COST_CODE),
+		# the milestone a line is for, among those of its request; the column shows when the request has several
+		dict(fieldname="muhick_phase", label="Milestone", fieldtype="Link", options="Task", insert_after="item_name", in_list_view=1, columns=2, print_hide=1),
+	],
 	"Purchase Order Item": [dict(COST_CODE)],
 	"Purchase Receipt Item": [dict(COST_CODE)],
 	"Supplier Quotation Item": [

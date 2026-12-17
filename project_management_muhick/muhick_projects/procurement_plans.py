@@ -358,14 +358,15 @@ def _due_items(plan, today) -> dict:
 
 
 def _asked_for(project) -> defaultdict:
-	"""{(milestone task, item): stock quantity} the project's requests ask for, drafts too, unless cancelled."""
+	"""{(milestone task, item): stock quantity} the project's requests ask for, drafts too, unless cancelled: each line
+	for its own milestone, a line of a request raised before lines had one for its request's."""
 	asked = defaultdict(float)
 	for row in frappe.db.sql(
 		"""
-		select mr.muhick_phase as phase, mri.item_code, sum(mri.stock_qty) as qty
+		select ifnull(nullif(mri.muhick_phase, ''), mr.muhick_phase) as phase, mri.item_code, sum(mri.stock_qty) as qty
 		from `tabMaterial Request Item` mri inner join `tabMaterial Request` mr on mr.name = mri.parent
 		where mr.docstatus < 2 and mr.muhick_project = %(project)s
-		group by mr.muhick_phase, mri.item_code
+		group by ifnull(nullif(mri.muhick_phase, ''), mr.muhick_phase), mri.item_code
 		""",
 		{"project": project},
 		as_dict=True,
